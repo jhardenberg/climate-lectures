@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Climate lectures: interactive models</title>
+<meta name="description" content="Interactive models for the lectures on energy balance models and tipping points: Budyko–Sellers bistability, Daisyworld, bifurcation and noise-induced tipping, rate-induced tipping.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a short heading, then one card per interactive page in lecture order, each with a small sketch of what the page shows. */
+:root{--bg:#f3f5f8;--panel:#ffffff;--ink:#16212e;--muted:#5d6b7b;--line:#d5dbe3;--grid:#e6eaf0;
+--stable:#1b62c4;--unstable:#d6336c;--state:#f2a900;--warm:#d9480f;--ok:#2b8a3e;--accent:#1b62c4;
+--display:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10161d;--panel:#18212b;--ink:#e6ecf2;--muted:#94a3b3;--line:#2c3947;--grid:#222d39;--stable:#74b0ff;--unstable:#ff7aa5;--state:#ffc832;--warm:#ff922b;--ok:#69db7c;--accent:#74b0ff}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10161d;--panel:#18212b;--ink:#e6ecf2;--muted:#94a3b3;--line:#2c3947;--grid:#222d39;--stable:#74b0ff;--unstable:#ff7aa5;--state:#ffc832;--warm:#ff922b;--ok:#69db7c;--accent:#74b0ff}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--display);padding:28px 16px 48px}
+.wrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+header{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:flex-end;justify-content:space-between}
+.over{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin:0 0 4px}
+h1{margin:0;font-size:28px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+.lede{margin:6px 0 0;color:var(--muted);max-width:62ch}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;cursor:pointer;user-select:none}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw .track{width:34px;height:20px;border-radius:99px;background:var(--line);border:1px solid var(--muted);position:relative;transition:background .15s}
+.sw .track::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.sw input:checked+.track{background:var(--accent);border-color:var(--accent)}
+.sw input:checked+.track::after{transform:translateX(14px);background:var(--panel)}
+.sw input:focus-visible+.track{outline:2px solid var(--state);outline-offset:2px}
+h2{margin:0;font-size:13px;font-weight:500;color:var(--muted);font-family:var(--mono)}
+.group{display:flex;flex-direction:column;gap:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{display:flex;flex-direction:column;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px 16px;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
+.card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.card:focus-visible{outline:2px solid var(--state);outline-offset:2px}
+.card svg{display:block;width:100%;height:auto;background:var(--bg);border-radius:7px}
+.card h3{margin:0;font-size:17px;font-weight:600;text-wrap:balance}
+.card p{margin:0;color:var(--muted);font-size:14px}
+.card .go{margin-top:auto;font-size:13.5px;font-weight:500;color:var(--accent)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--muted)}
+footer{font-size:12.5px;color:var(--muted);max-width:75ch}
+.ax{stroke:var(--muted);stroke-width:1.2;fill:none}
+.cur{stroke:var(--ink);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.st{stroke:var(--stable);stroke-width:2.2;fill:none;stroke-linecap:round}
+.un{stroke:var(--unstable);stroke-width:2.2;fill:none;stroke-dasharray:6 5;stroke-linecap:round}
+.ball{fill:var(--state);stroke:var(--ink);stroke-width:1.3}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <p class="over">The Climate System · Jost von Hardenberg</p>
+    <h1>Interactive models for the lectures</h1>
+    <p class="lede">Four small models to explore in the browser. Each one lets you change a control parameter and watch the plots from the slides respond.</p>
+  </div>
+  <label class="sw" for="swLight"><input type="checkbox" id="swLight" role="switch"><span class="track" aria-hidden="true"></span>Light background</label>
+</header>
+
+<section class="group">
+  <h2>Energy balance models</h2>
+  <div class="cards">
+    <a class="card" href="budyko-sellers-ebm.html">
+      <svg viewBox="0 0 300 120" role="img" aria-label="Sketch of a bifurcation diagram with two stable branches joined by an unstable one">
+        <path class="ax" d="M24 12V100H288"/>
+        <path class="st" d="M36 92C90 84 150 76 196 66"/>
+        <path class="un" d="M196 66C150 58 110 52 92 46"/>
+        <path class="st" d="M92 46C140 36 210 26 276 18"/>
+        <circle class="ball" cx="150" cy="35" r="6"/>
+      </svg>
+      <h3>Budyko–Sellers bistability</h3>
+      <p>The 0-dimensional energy balance model. Change the solar constant and follow the energy balance, the potential and the bifurcation diagram together, from the present climate to Snowball Earth and back.</p>
+      <div class="tags"><span>ice–albedo feedback</span><span>multiple equilibria</span><span>hysteresis</span></div>
+      <span class="go">Open the model →</span>
+    </a>
+    <a class="card" href="daisyworld.html">
+      <svg viewBox="0 0 300 120" role="img" aria-label="Sketch of a planet with dark and light daisies beside a flat regulated temperature curve">
+        <circle cx="62" cy="60" r="42" fill="#b9966a"/>
+        <g fill="#17191c"><circle cx="44" cy="44" r="5"/><circle cx="55" cy="38" r="5"/><circle cx="40" cy="56" r="5"/><circle cx="52" cy="50" r="5"/><circle cx="46" cy="68" r="5"/></g>
+        <g fill="#f7f7f2"><circle cx="76" cy="62" r="5"/><circle cx="86" cy="54" r="5"/><circle cx="80" cy="74" r="5"/><circle cx="68" cy="80" r="5"/><circle cx="90" cy="68" r="5"/><circle cx="72" cy="50" r="5"/></g>
+        <path class="ax" d="M132 12V100H288"/>
+        <path d="M140 92L280 22" stroke="var(--state)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        <path d="M140 92L160 84V56C200 60 230 62 256 58V32L280 22" stroke="var(--unstable)" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>
+      <h3>Daisyworld homeostasis</h3>
+      <p>The Watson and Lovelock parable. Black and white daisies spread or die back as the sun brightens, and their albedo keeps the planet's temperature nearly constant over a wide range of luminosity.</p>
+      <div class="tags"><span>Gaia hypothesis</span><span>self-regulation</span><span>box model</span></div>
+      <span class="go">Open the model →</span>
+    </a>
+  </div>
+</section>
+
+<section class="group">
+  <h2>Tipping points</h2>
+  <div class="cards">
+    <a class="card" href="bifurcation_tipping.html">
+      <svg viewBox="0 0 300 120" role="img" aria-label="Sketch of a noisy record that suddenly drops to a lower state">
+        <path class="ax" d="M24 12V100H288"/>
+        <path class="un" d="M30 58H288"/>
+        <path class="cur" style="stroke-width:1.6" d="M30 36l8-5 6 9 7-12 6 10 7-4 6 8 7-13 6 9 7-3 6 10 7-9 6 4 7 8 6-12 7 9 6-2 7 12 5 10 4 30 6 6 7-5 6 6 7-4 6 5 7-6 6 4 7-3 6 5 7-4 6 3 7-5"/>
+        <circle class="ball" cx="242" cy="86" r="6"/>
+      </svg>
+      <h3>Bifurcation and noise tipping</h3>
+      <p>The same energy balance model with random forcing. Ramp the solar constant past the fold, or hold it fixed and let noise kick the climate over the barrier. Includes the early warning signals.</p>
+      <div class="tags"><span>critical slowing down</span><span>variance</span><span>autocorrelation</span></div>
+      <span class="go">Open the model →</span>
+    </a>
+    <a class="card" href="rate_tipping.html">
+      <svg viewBox="0 0 300 120" role="img" aria-label="Sketch of a potential well that has moved sideways, leaving the ball behind">
+        <path class="ax" d="M24 100H288"/>
+        <path d="M30 40C60 96 86 96 106 66C126 40 146 78 166 84C196 92 214 60 226 20" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="5 5" fill="none" stroke-linecap="round"/>
+        <path class="cur" d="M40 40C70 96 100 96 130 60C160 28 190 64 210 78C236 94 258 62 270 20"/>
+        <circle class="ball" cx="176" cy="40" r="6"/>
+        <path d="M232 108h34m-8-5l8 5-8 5" stroke="var(--warm)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <h3>Rate-induced tipping</h3>
+      <p>A conceptual system whose stability landscape slides with the forcing. A slow ramp is tracked; the same ramp done too fast tips the system although no fold is crossed. Shows the critical rate.</p>
+      <div class="tags"><span>moving landscape</span><span>critical rate</span><span>basin instability</span></div>
+      <span class="go">Open the model →</span>
+    </a>
+  </div>
+</section>
+
+<footer>These pages are teaching illustrations. Parameter values are chosen to show the behaviour clearly and are listed at the bottom of each page; they are not calibrated to the real climate system.</footer>
+</div>
+<script>
+(function(){const sw=document.getElementById('swLight'),root=document.documentElement,mq=matchMedia('(prefers-color-scheme:dark)');
+  const isLight=()=>root.dataset.theme?root.dataset.theme==='light':!mq.matches;
+  let saved=null;try{saved=localStorage.getItem('lectures-theme');}catch(_){ }
+  if(saved==='light'||saved==='dark')root.dataset.theme=saved;
+  sw.checked=isLight();
+  sw.addEventListener('change',()=>{const t=sw.checked?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('lectures-theme',t);}catch(_){ }});
+  mq.addEventListener('change',()=>{sw.checked=isLight();});})();
+</script>
+</body>
+</html>

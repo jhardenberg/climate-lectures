@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bifurcation and noise tipping</title>
+<meta name="claude:search" content="Interactive explainer comparing bifurcation-induced and noise-induced tipping in a zero-dimensional Budyko–Sellers energy balance climate model with random forcing. Ramp the solar constant past the fold or add noise at fixed forcing and watch a ball in a double-well potential, the temperature time series, the bifurcation diagram, and early warning signals such as variance and lag-1 autocorrelation. Covers critical slowing down, Kramers escape and Snowball Earth.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: left column is the state space (potential well and bifurcation diagram); right column is time (temperature record and early warning signals) with the controls underneath. */
+:root{--bg:#f3f5f8;--panel:#ffffff;--ink:#16212e;--muted:#5d6b7b;--line:#d5dbe3;--grid:#e6eaf0;
+--stable:#1b62c4;--unstable:#d6336c;--state:#f2a900;--warm:#d9480f;--cool:#0b7285;--ok:#2b8a3e;--accent:#1b62c4;
+--display:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10161d;--panel:#18212b;--ink:#e6ecf2;--muted:#94a3b3;--line:#2c3947;--grid:#222d39;--stable:#74b0ff;--unstable:#ff7aa5;--state:#ffc832;--warm:#ff922b;--cool:#3bc9db;--ok:#69db7c;--accent:#74b0ff}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10161d;--panel:#18212b;--ink:#e6ecf2;--muted:#94a3b3;--line:#2c3947;--grid:#222d39;--stable:#74b0ff;--unstable:#ff7aa5;--state:#ffc832;--warm:#ff922b;--cool:#3bc9db;--ok:#69db7c;--accent:#74b0ff}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--display);padding:20px 16px 40px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2{margin:0;text-wrap:balance}
+sub,sup{font-size:.72em;line-height:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+canvas{display:block;width:100%;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:flex-end;justify-content:space-between}
+h1{font-size:24px;font-weight:600;letter-spacing:-.01em}
+.lede{margin:4px 0 0;color:var(--muted);max-width:62ch}
+.eq{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;white-space:nowrap;overflow-x:auto;max-width:100%}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:100%}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;cursor:pointer;user-select:none}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw .track{width:34px;height:20px;border-radius:99px;background:var(--line);border:1px solid var(--muted);position:relative;transition:background .15s}
+.sw .track::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.sw input:checked+.track{background:var(--accent);border-color:var(--accent)}
+.sw input:checked+.track::after{transform:translateX(14px);background:var(--panel)}
+.sw input:focus-visible+.track{outline:2px solid var(--state);outline-offset:2px}
+</style>
+<header>
+  <div>
+    <h1>Bifurcation and noise tipping</h1>
+    <p class="lede">The Budyko–Sellers energy balance model with random forcing added. The warm climate can be lost in two ways: the forcing removes its well, or noise kicks the state over the barrier while the well still exists.</p>
+  </div>
+  <div class="side">
+    <label class="sw" for="swLight"><input type="checkbox" id="swLight" role="switch"><span class="track" aria-hidden="true"></span>Light background</label>
+    <div class="eq">C dT/dt = (S/4)(1 − α(T)) − εσT<sup>4</sup> + noise = −dV/dT + noise</div>
+  </div>
+</header>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .v{font-family:var(--mono);font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:12px;color:var(--muted);font-weight:400}
+#chip{display:inline-block;font-size:13px;font-weight:500;padding:2px 9px;border-radius:99px;border:1.5px solid currentColor;margin-top:3px}
+</style>
+<section class="tiles">
+  <div class="tile"><div class="k">Solar constant S / S₀</div><div class="v"><span id="rS"></span> <small id="rD"></small></div></div>
+  <div class="tile"><div class="k">Temperature T</div><div class="v"><span id="rT"></span> <small>K</small></div></div>
+  <div class="tile"><div class="k">Barrier height / noise energy</div><div class="v"><span id="rB"></span> <small id="rBs"></small></div></div>
+  <div class="tile"><div class="k">Expected wait for a noise tip (Kramers)</div><div class="v"><span id="rK"></span></div></div>
+  <div class="tile"><div class="k">State</div><div id="chip"></div></div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:16px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+h2{font-size:15px;font-weight:600}
+.cap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:22px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:5px}
+.legend i.dash{border-top-style:dashed}
+.hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+#cvV{height:290px}.zoom{margin-top:8px}#cvB{height:290px;cursor:ew-resize}#cvS{height:250px}#cvW{height:150px}
+#event{margin:8px 0 0;font-size:13.5px;font-weight:500;min-height:2.9em}
+</style>
+<div class="grid">
+  <div class="col">
+    <section class="panel">
+      <div class="cap"><h2>Potential V(T)</h2>
+        <div class="legend"><span><i style="border-color:var(--stable)"></i>Wells</span><span><i class="dash" style="border-color:var(--unstable)"></i>Barrier top</span></div></div>
+      <canvas id="cvV" role="img" aria-label="Potential V of T near the warm state, with a ball at the current temperature and the barrier height marked."></canvas>
+      <div class="row zoom">
+        <label for="sZ">Vertical zoom <output id="oZ" for="sZ">×1.0</output></label>
+        <input type="range" id="sZ" min="-1" max="2" step="0.01" value="0">
+      </div>
+      <p class="hint">The vertical scale changes only with the zoom slider and the curve is pinned at 283 K. The temperature axis matches the bifurcation diagram below: snowball well on the left, warm well on the right. Zoom in to see the shallow warm well flatten as S is lowered and the ball jiggle inside it.</p>
+    </section>
+    <section class="panel">
+      <div class="cap"><h2>Bifurcation diagram</h2>
+        <div class="legend"><span><i style="border-color:var(--stable)"></i>Stable</span><span><i class="dash" style="border-color:var(--unstable)"></i>Unstable</span><span><i style="border-color:var(--state);opacity:.7"></i>Path taken</span></div></div>
+      <canvas id="cvB" role="img" aria-label="Equilibrium temperature against solar constant with the warm, unstable and snowball branches and the current state."></canvas>
+      <p class="hint">A bifurcation tip leaves the warm branch at its end, the fold A. A noise tip drops off the branch before reaching it. Drag to set S.</p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="panel">
+      <div class="cap"><h2>Temperature record</h2>
+        <div class="legend"><span><i style="border-color:var(--ink)"></i>T(t)</span><span><i style="border-color:var(--stable)"></i>Equilibria</span><span><i class="dash" style="border-color:var(--unstable)"></i>Threshold</span></div></div>
+      <canvas id="cvS" role="img" aria-label="Temperature against time for the last minute, with the stable equilibria and the unstable threshold."></canvas>
+      <p id="event" aria-live="polite"></p>
+    </section>
+    <section class="panel">
+      <div class="cap"><h2>Early warning signals</h2>
+        <div class="legend"><span><i style="border-color:var(--warm)"></i>Lag-1 autocorrelation</span><span><i style="border-color:var(--cool)"></i>Standard deviation</span></div></div>
+      <canvas id="cvW" role="img" aria-label="Lag-1 autocorrelation and standard deviation of the temperature fluctuations over a sliding window."></canvas>
+      <p class="hint">Computed over the last 8 seconds of the record, after removing the trend. Both rise as the well flattens before a bifurcation tip. A noise tip at fixed S gives no such warning.</p>
+    </section>
+
+<style>
+.ctl{display:flex;flex-direction:column;gap:13px}
+.row label{display:flex;justify-content:space-between;gap:10px;font-weight:500;font-size:14px}
+.row output{font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin:5px 0 0;accent-color:var(--accent)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 13.5px var(--display);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--state);outline-offset:2px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:13px 20px}
+</style>
+    <section class="panel ctl">
+      <div class="btns">
+        <button id="bBif" type="button" class="primary">Run bifurcation tipping</button>
+        <button id="bNoi" type="button" class="primary">Run noise-induced tipping</button>
+        <button id="bRs" type="button">Reset to the warm state</button>
+      </div>
+      <div class="row">
+        <label for="sS">Solar constant S / S₀ <output id="oS" for="sS"></output></label>
+        <input type="range" id="sS" min="0.85" max="1.45" step="0.001" value="1">
+      </div>
+      <div class="two">
+        <div class="row">
+          <label for="sN">Noise amplitude <output id="oN" for="sN"></output></label>
+          <input type="range" id="sN" min="0" max="10" step="0.1" value="1.5">
+        </div>
+        <div class="row">
+          <label for="sR">Ramp rate <output id="oR" for="sR"></output></label>
+          <input type="range" id="sR" min="0.0005" max="0.02" step="0.0005" value="0.002">
+        </div>
+      </div>
+      <div class="btns">
+        <button id="bRamp" type="button">Ramp S down</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<style>
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 28px;font-size:14px}
+.notes p{margin:0;max-width:65ch}
+.notes b{font-weight:600}
+.params{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin:12px 0 0}
+</style>
+<section class="panel">
+  <div class="notes">
+    <p><b>Bifurcation tipping.</b> S decreases slowly with weak noise. The state follows the warm branch, recovers more and more slowly from each kick, and falls only when the well disappears at the fold A. Variance and autocorrelation rise beforehand.</p>
+    <p><b>Noise-induced tipping.</b> S is held fixed just above the fold, where the warm well still exists but is shallow, and the noise is strong. The state escapes at a random time. Run it several times: the waiting time differs each run.</p>
+    <p><b>In between.</b> With some noise and a ramp, the tip happens a little before the fold. The stronger the noise or the slower the ramp, the earlier it comes. Try your own combinations with the sliders.</p>
+  </div>
+  <p class="params">Illustrative parameters: S₀ = 1361 W/m², ε = 0.61, smooth albedo α(T) = 0.475 − 0.175 tanh((T − 273.15)/6), which goes from 0.65 (ice) to 0.30 (ice free). The smooth ramp replaces the piecewise-linear one of the lecture so that the fold is a regular saddle-node and the well flattens gradually. Noise is white, in K per √s of screen time. Time is accelerated.</p>
+</section>
+
+</div>
+<script>
+(function(){
+"use strict";
+// ---------- model ----------
+const SIG=5.670374e-8,EPS=.61,ES=EPS*SIG,S0=1361,AM=.475,DA=.175,TM=273.15,W=6,K=3;
+const alpha=T=>AM-DA*Math.tanh((T-TM)/W);
+const f=(T,s)=>s*S0/4*(1-alpha(T))-ES*T*T*T*T;
+const sEq=T=>4*ES*T*T*T*T/(1-alpha(T))/S0;
+const coalb=T=>{const u=Math.abs((T-TM)/W);return (1-AM)*(T-TM)+DA*W*(u+Math.log1p(Math.exp(-2*u))-Math.LN2);};
+const V=(T,s)=>ES*Math.pow(T,5)/5-s*S0/4*coalb(T);
+// equilibrium curve and folds
+const tab=(function(){const T=[],s=[];for(let i=0;i<=1900;i++){T.push(222+i*.05);s.push(sEq(T[i]));}
+  let iC=0,iA=0;for(let i=1;i<T.length-1;i++){if(s[i]>s[i-1]&&s[i]>=s[i+1])iC=i;if(s[i]<s[i-1]&&s[i]<=s[i+1])iA=i;}
+  return {T:T,s:s,iC:iC,iA:iA};})();
+const sA=tab.s[tab.iA],TA=tab.T[tab.iA],sC=tab.s[tab.iC],TC=tab.T[tab.iC];
+function root(a,b,s){let fa=f(a,s);for(let i=0;i<40;i++){const m=(a+b)/2,fm=f(m,s);if((fm>0)===(fa>0)){a=m;fa=fm;}else b=m;}return (a+b)/2;}
+function equilibria(s){const r=[];let p=f(200,s);for(let T=200.5;T<=345;T+=.5){const q=f(T,s);if((p>0)!==(q>0))r.push(root(T-.5,T,s));p=q;}
+  // r is ascending: [cold] or [warm] or [cold, threshold, warm]
+  if(r.length>=3)return {c:r[0],u:r[1],w:r[2]};
+  if(r.length===1)return r[0]<TM+4?{c:r[0],u:NaN,w:NaN}:{c:NaN,u:NaN,w:r[0]};
+  return {c:r[0],u:NaN,w:r[r.length-1]};}
+const fp=(T,s)=>(f(T+.01,s)-f(T-.01,s))/.02;
+
+// ---------- state ----------
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const HIST=60,DS=.1,WIN=80;
+const st={zoom:1,s:1,T:0,sig:reduce?0:1.5,rate:.002,ramp:false,t:0,ts:0,basin:'w',since:0,h:[],trail:[],events:[],eq:null,msg:''};
+st.eq=equilibria(st.s);st.T=st.eq.w;
+let dirty=true;
+const $=id=>document.getElementById(id);
+const cvV=$('cvV'),cvB=$('cvB'),cvS=$('cvS'),cvW=$('cvW'),sS=$('sS'),sN=$('sN'),sR=$('sR');
+sN.value=st.sig;
+let spare=null;
+function gauss(){if(spare!==null){const v=spare;spare=null;return v;}let u=0,v=0,r=0;do{u=Math.random()*2-1;v=Math.random()*2-1;r=u*u+v*v;}while(r>=1||r===0);const m=Math.sqrt(-2*Math.log(r)/r);spare=v*m;return u*m;}
+
+let C={};
+function readColors(){const cs=getComputedStyle(document.documentElement);
+  ['bg','panel','ink','muted','line','grid','stable','unstable','state','warm','cool','ok'].forEach(k=>C[k]=cs.getPropertyValue('--'+k).trim());C.font=cs.getPropertyValue('--display').trim();}
+function prep(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);g.lineJoin='round';g.lineCap='round';return {g:g,w:r.width,h:r.height};}
+function txt(g,s,x,y,col,al,size,wt){g.font=(wt||400)+' '+(size||11.5)+'px '+C.font;g.fillStyle=col;g.textAlign=al||'left';g.fillText(s,x,y);}
+function dot(g,x,y,r,fill,stroke,lw){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=fill;g.fill();if(stroke){g.lineWidth=lw||1.5;g.strokeStyle=stroke;g.stroke();}}
+function axes(g,w,h,m,xl,yl){g.setLineDash([]);g.strokeStyle=C.ink;g.lineWidth=1.2;g.beginPath();g.moveTo(m.l,m.t);g.lineTo(m.l,h-m.b);g.lineTo(w-m.r,h-m.b);g.stroke();
+  if(xl)txt(g,xl,w-m.r,h-4,C.muted,'right');if(yl){g.save();g.translate(12,m.t+(h-m.t-m.b)/2);g.rotate(-Math.PI/2);txt(g,yl,0,0,C.muted,'center');g.restore();}}
+function hline(g,m,w,y){g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.moveTo(m.l,y);g.lineTo(w-m.r,y);g.stroke();}
+function vline(g,m,h,x){g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.moveTo(x,m.t);g.lineTo(x,h-m.b);g.stroke();}
+
+// ---------- potential ----------
+const VM={l:30,r:14,t:14,b:32},VT0=228,VT1=314;
+function drawV(){const o=prep(cvV),g=o.g,w=o.w,h=o.h,m=VM,s=st.s,e=st.eq;
+  const X=T=>m.l+(T-VT0)/(VT1-VT0)*(w-m.l-m.r);
+  const ref=V(283,s),VLO=-800/st.zoom,VHI=500/st.zoom,Y=v=>h-m.b-(v-ref-VLO)/(VHI-VLO)*(h-m.t-m.b);  // fixed vertical scale, curve pinned at 283 K
+  for(let T=230;T<=310;T+=10){vline(g,m,h,X(T));txt(g,T,X(T),h-m.b+14,C.muted,'center');}
+  axes(g,w,h,m,'Temperature T (K)','Potential V(T)');
+  g.save();g.beginPath();g.rect(m.l,m.t,w-m.l-m.r,h-m.t-m.b);g.clip();
+  g.strokeStyle=C.ink;g.lineWidth=2.4;g.beginPath();for(let i=0;i<=260;i++){const T=VT0+(VT1-VT0)*i/260;g.lineTo(X(T),Math.max(-40,Math.min(h+40,Y(V(T,s)))));}g.stroke();
+  if(isFinite(e.w)&&isFinite(e.u)){const yb=Y(V(e.u,s)),yw=Y(V(e.w,s)),xu=X(e.u),xw=X(e.w);
+    g.setLineDash([4,4]);g.strokeStyle=C.unstable;g.lineWidth=1.2;g.beginPath();g.moveTo(xu,yb);g.lineTo(xw+26,yb);g.stroke();g.setLineDash([]);
+    if(yw-yb>14){const xa=xw+18;g.strokeStyle=C.muted;g.fillStyle=C.muted;g.lineWidth=1.2;g.beginPath();g.moveTo(xa,yb+3);g.lineTo(xa,yw-3);g.stroke();
+      [[yb+1,1],[yw-1,-1]].forEach(a=>{g.beginPath();g.moveTo(xa,a[0]);g.lineTo(xa-3.5,a[0]+7*a[1]);g.lineTo(xa+3.5,a[0]+7*a[1]);g.fill();});
+      txt(g,'barrier',xa+6,(yb+yw)/2+4,C.muted,'left',11.5);}
+    dot(g,xu,yb,4.5,C.panel,C.unstable,2);dot(g,xw,yw,4.5,C.stable,C.stable,2);}
+  if(isFinite(e.c))dot(g,X(e.c),Y(V(e.c,s)),4.5,C.stable,C.stable,2);
+  const Tb=Math.max(VT0+.4,Math.min(VT1-.4,st.T));dot(g,X(Tb),Math.max(m.t+9,Math.min(h-m.b-9,Y(V(Tb,s))-8)),8,C.state,C.ink,1.5);
+  g.restore();
+  if(st.T<VT0+.4)txt(g,'← fell to the snowball state, '+st.T.toFixed(0)+' K',m.l+22,h-m.b-14,C.cool,'left',12,500);
+  if(isFinite(e.w)&&e.w>VT1)txt(g,'warm state at '+e.w.toFixed(0)+' K, off to the right \u2192',w-m.r-6,h-m.b-14,C.muted,'right',12,500);
+  if(!isFinite(e.w))txt(g,'no warm well at this S',w-m.r-6,m.t+14,C.unstable,'right',12,500);
+  else if(!isFinite(e.u))txt(g,'no snowball state at this S',w-m.r-6,m.t+14,C.muted,'right',12,500);}
+
+// ---------- bifurcation diagram ----------
+const BM={l:46,r:14,t:12,b:32},BS0=.85,BS1=1.45,BT0=228,BT1=314;
+const bX=(s,w)=>BM.l+(s-BS0)/(BS1-BS0)*(w-BM.l-BM.r),bY=(T,h)=>h-BM.b-(T-BT0)/(BT1-BT0)*(h-BM.t-BM.b);
+function drawB(){const o=prep(cvB),g=o.g,w=o.w,h=o.h,m=BM;
+  for(let s=.9;s<=1.401;s+=.1){vline(g,m,h,bX(s,w));txt(g,s.toFixed(1),bX(s,w),h-m.b+14,C.muted,'center');}
+  for(let T=240;T<=300;T+=20){hline(g,m,w,bY(T,h));txt(g,T,m.l-6,bY(T,h)+4,C.muted,'right');}
+  axes(g,w,h,m,'S / S₀','Equilibrium T (K)');
+  g.save();g.beginPath();g.rect(m.l,m.t,w-m.l-m.r,h-m.t-m.b);g.clip();
+  function seg(i0,i1,col,dash){g.strokeStyle=col;g.lineWidth=2.6;g.setLineDash(dash||[]);g.beginPath();for(let i=i0;i<=i1;i+=4)g.lineTo(bX(tab.s[i],w),bY(tab.T[i],h));g.lineTo(bX(tab.s[i1],w),bY(tab.T[i1],h));g.stroke();g.setLineDash([]);}
+  seg(0,tab.iC,C.stable);seg(tab.iA,tab.T.length-1,C.stable);seg(tab.iC,tab.iA,C.unstable,[7,5]);
+  if(st.trail.length>1){g.strokeStyle=C.state;g.globalAlpha=.7;g.lineWidth=2.5;g.beginPath();st.trail.forEach(p=>g.lineTo(bX(p[0],w),bY(p[1],h)));g.stroke();g.globalAlpha=1;}
+  const xs=bX(st.s,w);g.strokeStyle=C.ink;g.globalAlpha=.5;g.lineWidth=1;g.beginPath();g.moveTo(xs,m.t);g.lineTo(xs,h-m.b);g.stroke();g.globalAlpha=1;
+  dot(g,bX(sA,w),bY(TA,h),4,C.warm,null);dot(g,bX(sC,w),bY(TC,h),4,C.warm,null);
+  dot(g,xs,bY(st.T,h),7,C.state,C.ink,1.5);g.restore();
+  txt(g,'A',bX(sA,w)-8,bY(TA,h)+4,C.ink,'right',12.5,600);txt(g,'C',bX(sC,w)+8,bY(TC,h)+4,C.ink,'left',12.5,600);
+  txt(g,'Warm state',bX(1.2,w),bY(303,h)+20,C.ink,'left',12,500);txt(g,'Snowball state',bX(1.02,w),bY(243,h)+22,C.ink,'left',12,500);}
+
+// ---------- time series ----------
+const SM={l:46,r:14,t:12,b:30},ST0=228,ST1=314;
+function tX(t,w,m){return m.l+(t-(st.t-HIST))/HIST*(w-m.l-m.r);}
+function tgrid(g,w,h,m){for(let k=0;k<=6;k++){const x=m.l+k/6*(w-m.l-m.r);vline(g,m,h,x);txt(g,k===6?'now':'−'+(60-10*k)+' s',x,h-m.b+14,C.muted,k===6?'right':'center');}}
+function series(g,w,m,Yf,key,col,lw,dash){g.strokeStyle=col;g.lineWidth=lw;g.setLineDash(dash||[]);g.beginPath();let pen=false;
+  for(let i=0;i<st.h.length;i++){const p=st.h[i],v=p[key];if(!isFinite(v)){pen=false;continue;}const x=tX(p.t,w,m),y=Yf(v);if(pen)g.lineTo(x,y);else{g.moveTo(x,y);pen=true;}}
+  g.stroke();g.setLineDash([]);}
+function drawS(){const o=prep(cvS),g=o.g,w=o.w,h=o.h,m=SM,Y=T=>h-m.b-(T-ST0)/(ST1-ST0)*(h-m.t-m.b);
+  tgrid(g,w,h,m);for(let T=230;T<=310;T+=10){hline(g,m,w,Y(T));txt(g,T,m.l-6,Y(T)+4,C.muted,'right');}
+  axes(g,w,h,m,'','Temperature (K)');
+  g.save();g.beginPath();g.rect(m.l,m.t,w-m.l-m.r,h-m.t-m.b);g.clip();
+  series(g,w,m,Y,'w',C.stable,1.6);series(g,w,m,Y,'c',C.stable,1.6);series(g,w,m,Y,'u',C.unstable,1.6,[6,5]);
+  series(g,w,m,Y,'T',C.ink,1.5);
+  st.events.forEach(ev=>{const x=tX(ev.t,w,m);if(x<m.l)return;const col=ev.kind==='n'?C.warm:C.unstable;g.strokeStyle=col;g.lineWidth=1.5;g.beginPath();g.moveTo(x,m.t);g.lineTo(x,h-m.b);g.stroke();
+    txt(g,ev.label,x-5,m.t+12,col,'right',11.5,600);});
+  g.restore();dot(g,w-m.r,Y(Math.max(ST0,Math.min(ST1,st.T))),5,C.state,C.ink,1.5);}
+function drawW(){const o=prep(cvW),g=o.g,w=o.w,h=o.h,m={l:46,r:40,t:10,b:28};
+  const sdMax=Math.max(.5,st.sig*.6),Ya=v=>h-m.b-Math.max(0,Math.min(1,v))*(h-m.t-m.b),Yd=v=>h-m.b-Math.min(1,v/sdMax)*(h-m.t-m.b);
+  tgrid(g,w,h,m);[0,.5,1].forEach(v=>{hline(g,m,w,Ya(v));txt(g,v.toFixed(1),m.l-6,Ya(v)+4,C.warm,'right');txt(g,(v*sdMax).toFixed(1)+' K',w-m.r+5,Ya(v)+4,C.cool,'left');});
+  axes(g,w,h,m,'','');
+  g.save();g.beginPath();g.rect(m.l,m.t,w-m.l-m.r,h-m.t-m.b);g.clip();
+  series(g,w,m,Yd,'sd',C.cool,2);series(g,w,m,Ya,'ac',C.warm,2);
+  st.events.forEach(ev=>{const x=tX(ev.t,w,m);if(x<m.l)return;g.strokeStyle=ev.kind==='n'?C.warm:C.unstable;g.globalAlpha=.6;g.lineWidth=1.5;g.beginPath();g.moveTo(x,m.t);g.lineTo(x,h-m.b);g.stroke();g.globalAlpha=1;});
+  g.restore();
+  if(st.sig===0)txt(g,'No noise, so there are no fluctuations to measure.',m.l+10,m.t+16,C.muted,'left',12);}
+
+// ---------- statistics ----------
+function stats(){const n=Math.min(WIN,Math.floor((st.t-st.since)/DS));if(st.sig===0||n<30)return [NaN,NaN];
+  const a=st.h.slice(-n).map(p=>p.T);let sx=0,sy=0,sxx=0,sxy=0;for(let i=0;i<n;i++){sx+=i;sy+=a[i];sxx+=i*i;sxy+=i*a[i];}
+  const b=(n*sxy-sx*sy)/(n*sxx-sx*sx),c=(sy-b*sx)/n;let v=0,cv=0,prev=0;
+  for(let i=0;i<n;i++){const r=a[i]-c-b*i;v+=r*r;if(i)cv+=r*prev;prev=r;}
+  return [Math.sqrt(v/n),v>0?cv/v:NaN];}
+function fmtWait(t){if(t<1)return '< 1 s';if(t<90)return t.toFixed(0)+' s';if(t<5400)return (t/60).toFixed(0)+' min';if(t<86400*2)return (t/3600).toFixed(0)+' h';return 'never';}
+function readouts(){const e=st.eq,d=st.s-sA;
+  $('rS').textContent=st.s.toFixed(3);$('rD').textContent=d>=0?d.toFixed(3)+' above fold A':Math.abs(d).toFixed(3)+' below fold A';
+  $('rT').textContent=st.T.toFixed(1);$('oS').textContent=st.s.toFixed(3);$('oN').textContent=st.sig.toFixed(1)+' K/√s';$('oR').textContent=st.rate.toFixed(4)+' S₀/s';
+  let rb='–',rbs='',rk='–';
+  if(isFinite(e.w)&&isFinite(e.u)){const dU=K*(V(e.u,st.s)-V(e.w,st.s));
+    if(st.sig>0){const q=2*dU/(st.sig*st.sig);rb=q>=100?q.toFixed(0):q.toFixed(1);rbs=q<1?'noise wins':q<6?'tip likely soon':'well protected';
+      const lam=Math.sqrt(Math.abs(K*fp(e.w,st.s)*K*fp(e.u,st.s)));rk=q>40?'never':fmtWait(2*Math.PI/lam*Math.exp(q));}
+    else{rb='∞';rbs='no noise';rk='never';}}
+  else if(!isFinite(e.w)){rb='0';rbs='no warm well';rk='immediate';}
+  $('rB').textContent=rb;$('rBs').textContent=rbs;$('rK').textContent=rk;
+  const chip=$('chip');chip.textContent=st.basin==='w'?'Warm state':'Snowball state';chip.style.color=st.basin==='w'?C.ok:C.cool;
+  const ev=$('event');ev.textContent=st.msg;ev.style.color=st.msgKind==='n'?C.warm:st.msgKind==='b'?C.unstable:C.muted;}
+function draw(){readColors();drawV();drawB();drawS();drawW();readouts();}
+
+// ---------- time stepping ----------
+function classify(){ // which basin the state is in, with a small margin against chatter
+  const e=st.eq;if(isFinite(e.u)){if(st.basin==='w'&&st.T<e.u-1.5)return 'c';if(st.basin==='c'&&st.T>e.u+1.5)return 'w';return st.basin;}
+  if(isFinite(e.w)&&st.T>TA-8)return 'w';if(isFinite(e.c)&&st.T<TC+8)return 'c';return st.basin;}
+let last=performance.now();
+function tick(now){const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
+  if(st.ramp){st.s=Math.max(.86,st.s-st.rate*dt);sS.value=st.s;st.eq=equilibria(st.s);if(st.s<=.86)stopRamp();}
+  const n=8,hh=dt/n,sq=Math.sqrt(hh);
+  for(let i=0;i<n;i++){st.T+=K*f(st.T,st.s)*hh+(st.sig?st.sig*sq*gauss():0);}
+  st.T=Math.max(205,Math.min(335,st.T));st.t+=dt;
+  const nb=classify();
+  if(nb!==st.basin){const toCold=nb==='c',gone=toCold?!(st.s>sA+.004):!(st.s<sC-.004),kind=gone?'b':'n';
+    const where='S = '+st.s.toFixed(3)+' S₀';
+    st.msg=(toCold?'Tipped to the snowball state at ':'Tipped to the warm state at ')+where+'. '+(gone?
+      'The '+(toCold?'warm':'snowball')+' well had vanished or all but vanished at the fold ('+(toCold?sA:sC).toFixed(3)+'): bifurcation tipping.':
+      'The '+(toCold?'warm':'snowball')+' state still existed, the fold is at '+(toCold?sA:sC).toFixed(3)+': noise-induced tipping.');
+    st.msgKind=kind;st.events.push({t:st.t,kind:kind,label:kind==='b'?'bifurcation':'noise'});st.basin=nb;st.since=st.t;}
+  while(st.t-st.ts>=DS){st.ts+=DS;const e=st.eq;const p={t:st.ts,T:st.T,w:e.w,c:e.c,u:e.u,sd:NaN,ac:NaN};st.h.push(p);const q=stats();p.sd=q[0];p.ac=q[1];
+    const L=st.trail[st.trail.length-1];if(!L||Math.abs(L[0]-st.s)>.002||Math.abs(L[1]-st.T)>1.2){st.trail.push([st.s,st.T]);if(st.trail.length>1500)st.trail.shift();}}
+  while(st.h.length&&st.h[0].t<st.t-HIST-1)st.h.shift();
+  while(st.events.length&&st.events[0].t<st.t-HIST-1)st.events.shift();
+  draw();requestAnimationFrame(tick);}
+
+// ---------- controls ----------
+function stopRamp(){st.ramp=false;$('bRamp').textContent='Ramp S down';}
+function setS(s){st.s=Math.max(.85,Math.min(1.45,s));st.eq=equilibria(st.s);sS.value=st.s;}
+function toWarm(){const e=st.eq;st.T=isFinite(e.w)?e.w:st.T;st.basin=classifyFresh();st.since=st.t;st.trail=[];st.h=[];st.events=[];st.ts=st.t;}
+function classifyFresh(){const e=st.eq;if(isFinite(e.u))return st.T>e.u?'w':'c';return isFinite(e.w)?'w':'c';}
+sS.addEventListener('input',()=>{stopRamp();setS(+sS.value);});
+sN.addEventListener('input',()=>{st.sig=+sN.value;st.since=st.t;});
+sR.addEventListener('input',()=>{st.rate=+sR.value;});
+$('sZ').addEventListener('input',()=>{st.zoom=Math.pow(10,+$('sZ').value);$('oZ').textContent='\u00d7'+(st.zoom<0.1?st.zoom.toFixed(2):st.zoom<10?st.zoom.toFixed(1):st.zoom.toFixed(0));});
+$('bRamp').addEventListener('click',()=>{if(st.ramp){stopRamp();return;}st.ramp=true;$('bRamp').textContent='Stop ramp';});
+$('bRs').addEventListener('click',()=>{stopRamp();if(st.s<sA+.01)setS(1);toWarm();st.msg='';st.msgKind='';});
+$('bBif').addEventListener('click',()=>{setS(.99);st.sig=1;sN.value=1;st.rate=.002;sR.value=.002;toWarm();st.ramp=true;$('bRamp').textContent='Stop ramp';
+  st.msg='Bifurcation run: S is ramping down slowly with weak noise. Watch the well flatten and the early warning signals rise.';st.msgKind='';});
+$('bNoi').addEventListener('click',()=>{stopRamp();setS(sA+.012);st.sig=5;sN.value=5;toWarm();
+  st.msg='Noise run: S is fixed just above the fold and the noise is strong. The tip comes at a random time, typically within tens of seconds.';st.msgKind='';});
+(function(){let down=false;const set=e=>{const r=cvB.getBoundingClientRect();stopRamp();setS(BS0+(e.clientX-r.left-BM.l)/(r.width-BM.l-BM.r)*(BS1-BS0));};
+  cvB.addEventListener('pointerdown',e=>{down=true;try{cvB.setPointerCapture(e.pointerId);}catch(_){ }set(e);});
+  cvB.addEventListener('pointermove',e=>{if(down)set(e);});const up=()=>{down=false;};cvB.addEventListener('pointerup',up);cvB.addEventListener('pointercancel',up);})();
+(function(){const sw=$('swLight'),root=document.documentElement,mq=matchMedia('(prefers-color-scheme:dark)');
+  const isLight=()=>root.dataset.theme?root.dataset.theme==='light':!mq.matches;
+  let saved=null;try{saved=localStorage.getItem('tipping-theme');}catch(_){ }
+  if(saved==='light'||saved==='dark')root.dataset.theme=saved;
+  sw.checked=isLight();
+  sw.addEventListener('change',()=>{const t=sw.checked?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('tipping-theme',t);}catch(_){ }});
+  mq.addEventListener('change',()=>{sw.checked=isLight();});
+  new MutationObserver(()=>{sw.checked=isLight();}).observe(root,{attributes:true,attributeFilter:['data-theme']});})();
+st.msg='Press one of the two run buttons, or set the solar constant, noise and ramp yourself.';
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

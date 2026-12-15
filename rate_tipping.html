@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rate-induced tipping</title>
+<meta name="claude:search" content="Interactive explainer for rate-induced tipping in a conceptual bistable model whose stability landscape shifts with an external forcing. Choose how fast and how far the forcing ramps and watch a ball in the moving potential, the state against forcing with the base state, threshold, fold and basin-instability band, and the time series. Compares tracking, rate-induced tipping and bifurcation tipping, and shows the critical rate.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: left column is the state space (moving landscape, then state against forcing); right column is time (state and forcing records) with the controls underneath. */
+:root{--bg:#f3f5f8;--panel:#ffffff;--ink:#16212e;--muted:#5d6b7b;--line:#d5dbe3;--grid:#e6eaf0;--band:#dfe4ea;
+--stable:#1b62c4;--unstable:#d6336c;--state:#f2a900;--warm:#d9480f;--cool:#0b7285;--ok:#2b8a3e;--accent:#1b62c4;
+--display:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10161d;--panel:#18212b;--ink:#e6ecf2;--muted:#94a3b3;--line:#2c3947;--grid:#222d39;--band:#263340;--stable:#74b0ff;--unstable:#ff7aa5;--state:#ffc832;--warm:#ff922b;--cool:#3bc9db;--ok:#69db7c;--accent:#74b0ff}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10161d;--panel:#18212b;--ink:#e6ecf2;--muted:#94a3b3;--line:#2c3947;--grid:#222d39;--band:#263340;--stable:#74b0ff;--unstable:#ff7aa5;--state:#ffc832;--warm:#ff922b;--cool:#3bc9db;--ok:#69db7c;--accent:#74b0ff}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--display);padding:20px 16px 40px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2{margin:0;text-wrap:balance}
+sub,sup{font-size:.72em;line-height:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+canvas{display:block;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:flex-end;justify-content:space-between}
+h1{font-size:24px;font-weight:600;letter-spacing:-.01em}
+.lede{margin:4px 0 0;color:var(--muted);max-width:62ch}
+.eq{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;white-space:nowrap;overflow-x:auto;max-width:100%}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:100%}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;cursor:pointer;user-select:none}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw .track{width:34px;height:20px;border-radius:99px;background:var(--line);border:1px solid var(--muted);position:relative;transition:background .15s}
+.sw .track::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.sw input:checked+.track{background:var(--accent);border-color:var(--accent)}
+.sw input:checked+.track::after{transform:translateX(14px);background:var(--panel)}
+.sw input:focus-visible+.track{outline:2px solid var(--state);outline-offset:2px}
+</style>
+<header>
+  <div>
+    <h1>Rate-induced tipping</h1>
+    <p class="lede">A conceptual bistable system whose stability landscape slides sideways as the forcing increases. If the forcing changes slowly the state follows its well. If it changes too fast the state is left behind and tips, although the well never disappears.</p>
+  </div>
+  <div class="side">
+    <label class="sw" for="swLight"><input type="checkbox" id="swLight" role="switch"><span class="track" aria-hidden="true"></span>Light background</label>
+    <div class="eq">dx/dt = −(x − c) [ (x − m(λ))² − w(λ)² ] = −dV/dx</div>
+  </div>
+</header>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .v{font-family:var(--mono);font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:12px;color:var(--muted);font-weight:400}
+#chip{display:inline-block;font-size:13px;font-weight:500;padding:2px 9px;border-radius:99px;border:1.5px solid currentColor;margin-top:3px}
+</style>
+<section class="tiles">
+  <div class="tile"><div class="k">External forcing λ</div><div class="v"><span id="rL"></span> <small id="rLs"></small></div></div>
+  <div class="tile"><div class="k">System state x</div><div class="v"><span id="rX"></span></div></div>
+  <div class="tile"><div class="k">Ramp rate</div><div class="v"><span id="rR"></span> <small id="rRs">per s</small></div></div>
+  <div class="tile"><div class="k">Critical rate for this end level</div><div class="v"><span id="rC"></span> <small id="rCs"></small></div></div>
+  <div class="tile"><div class="k">Outcome</div><div id="chip"></div></div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:16px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+h2{font-size:15px;font-weight:600}
+.cap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:22px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:5px}
+.legend i.dash{border-top-style:dashed}
+.legend i.box{height:10px;border:0;background:var(--band)}
+.hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+#cvV{height:270px}#cvD{height:320px}#cvS{height:250px}#cvF{height:120px}
+#event{margin:8px 0 0;font-size:13.5px;font-weight:500;min-height:2.9em}
+.row label{display:flex;justify-content:space-between;gap:10px;font-weight:500;font-size:14px}
+.row output{font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin:5px 0 0;accent-color:var(--accent)}
+.zoom{margin-top:8px}
+</style>
+<div class="grid">
+  <div class="col">
+    <section class="panel">
+      <div class="cap"><h2>Stability landscape V(x)</h2>
+        <div class="legend"><span><i style="border-color:var(--ink)"></i>Now</span><span><i class="dash" style="border-color:var(--muted)"></i>Initial forcing level</span></div></div>
+      <canvas id="cvV" role="img" aria-label="The potential landscape at the current forcing, with a ball at the current state and the initial landscape shown dashed."></canvas>
+      <div class="row zoom">
+        <label for="sZ">Vertical zoom <output id="oZ" for="sZ">×1.0</output></label>
+        <input type="range" id="sZ" min="-1" max="1.3" step="0.01" value="0">
+      </div>
+      <p class="hint">As λ increases the base well and its hilltop move to the right and the well narrows. The vertical scale changes only with the zoom slider; the curve is pinned at the middle of the well.</p>
+    </section>
+    <section class="panel">
+      <div class="cap"><h2>State against forcing</h2>
+        <div class="legend"><span><i style="border-color:var(--stable)"></i>Stable</span><span><i class="dash" style="border-color:var(--unstable)"></i>Threshold</span><span><i class="box"></i>Basin instability</span></div></div>
+      <canvas id="cvD" role="img" aria-label="State against forcing: the base state, the unstable threshold, the fold, the alternative state, the basin instability band, and the paths of recent runs."></canvas>
+      <p class="hint">In the shaded band the starting state lies below the threshold of the new landscape, so a fast enough ramp ending there tips. Paths: <span style="color:var(--ok);font-weight:500">tracked</span>, <span style="color:var(--warm);font-weight:500">rate-induced tip</span>, <span style="color:var(--unstable);font-weight:500">bifurcation tip</span>.</p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="panel">
+      <div class="cap"><h2>State record</h2>
+        <div class="legend"><span><i style="border-color:var(--ink)"></i>x(t)</span><span><i style="border-color:var(--stable)"></i>Stable states</span><span><i class="dash" style="border-color:var(--unstable)"></i>Threshold</span></div></div>
+      <canvas id="cvS" role="img" aria-label="State against time, with the moving base state, the threshold and the alternative state."></canvas>
+      <canvas id="cvF" role="img" aria-label="Forcing against time."></canvas>
+      <p id="event" aria-live="polite"></p>
+    </section>
+
+<style>
+.ctl{display:flex;flex-direction:column;gap:13px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 13.5px var(--display);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--state);outline-offset:2px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:13px 20px}
+.sub{font-size:12.5px;color:var(--muted);margin:2px 0 0}
+</style>
+    <section class="panel ctl">
+      <div class="btns">
+        <button id="bSlow" type="button" class="primary">Slow ramp</button>
+        <button id="bFast" type="button" class="primary">Fast ramp</button>
+        <button id="bFold" type="button" class="primary">Slow ramp past the fold</button>
+      </div>
+      <div class="row">
+        <label for="sL">External forcing λ, by hand <output id="oL" for="sL"></output></label>
+        <input type="range" id="sL" min="0" max="1.25" step="0.005" value="0">
+        <p class="sub">Drag slowly and the state follows its well. Drag quickly into the shaded band and it tips. During an automatic ramp this slider follows the forcing.</p>
+      </div>
+      <div class="two">
+        <div class="row">
+          <label for="sR">Ramp rate <output id="oR" for="sR"></output></label>
+          <input type="range" id="sR" min="-1.5" max="0.9" step="0.01" value="-0.5">
+        </div>
+        <div class="row">
+          <label for="sE">Forcing at the end of the ramp <output id="oE" for="sE"></output></label>
+          <input type="range" id="sE" min="0.2" max="1.2" step="0.01" value="0.9">
+        </div>
+      </div>
+      <p class="sub" id="cNote"></p>
+      <div class="btns">
+        <button id="bRun" type="button">Run this ramp</button>
+        <button id="bRs" type="button">Reset to the start</button>
+        <button id="bClr" type="button">Clear paths</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<style>
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 28px;font-size:14px}
+.notes p{margin:0;max-width:65ch}
+.notes b{font-weight:600}
+.params{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin:12px 0 0}
+</style>
+<section class="panel">
+  <div class="notes">
+    <p><b>Slow ramp.</b> The forcing rises to 0.9, short of the fold at 1. The state climbs with its well and ends on the base state. Nothing tips.</p>
+    <p><b>Fast ramp.</b> The same start and the same end level, reached faster than the critical rate. The state cannot keep up, the threshold passes over it, and it falls to the alternative state. No fold was crossed and there is no noise.</p>
+    <p><b>Past the fold.</b> A slow ramp to 1.15 follows the base state to its end and tips there. This is bifurcation tipping: it depends on the level reached, not on the rate.</p>
+  </div>
+  <p class="params">Illustrative conceptual model, not a climate model: m(λ) = 1 + 2λ, w(λ)² = 0.81 (1 − λ), c = −1, with dx/dt scaled by 0.4. Base state x = m + w, threshold x = m − w, fold at λ = 1, alternative state x = c. The run starts at λ = 0 on the base state. Units are arbitrary.</p>
+</section>
+
+</div>
+<script>
+(function(){
+"use strict";
+// ---------- model ----------
+const G=.4,Cc=-1,LF=1;
+const mOf=l=>1+2*l,qOf=l=>.81*(1-l);
+const aOf=l=>l<=LF?mOf(l)+Math.sqrt(qOf(l)):NaN,bOf=l=>l<=LF?mOf(l)-Math.sqrt(qOf(l)):NaN;
+const fx=(x,l)=>-G*(x-Cc)*((x-mOf(l))*(x-mOf(l))-qOf(l));
+function Vraw(x,l){const u=x-Cc,d=mOf(l)-Cc;return G*(u*u*u*u/4-2*d*u*u*u/3+(d*d-qOf(l))*u*u/2);}
+const V=(x,l)=>Vraw(x,l)-Vraw(mOf(l),l);          // pinned at the middle of the base well
+const X0=aOf(0);
+const LBI=(function(){let a=0,b=1;for(let i=0;i<50;i++){const m=(a+b)/2;if(bOf(m)>X0)b=m;else a=m;}return (a+b)/2;})(); // start of basin instability
+function tipsAt(r,end){let x=X0,l=0,t=0;const h=.004,T=end/r+25;while(t<T){l=Math.min(end,l+r*h);x+=fx(x,l)*h;t+=h;if(x<.2)return true;}return false;}
+function critical(end){if(end>=LF)return 0;if(end<=LBI+1e-4||!tipsAt(60,end))return Infinity;let a=.005,b=60;if(tipsAt(a,end))return a;
+  for(let i=0;i<22;i++){const m=Math.sqrt(a*b);if(tipsAt(m,end))b=m;else a=m;}return Math.sqrt(a*b);}
+
+// ---------- state ----------
+const HIST=40,DS=.05;
+const st={zoom:1,l:0,x:X0,rate:Math.pow(10,-.5),end:.9,run:false,manual:false,mrate:0,out:'',t:0,ts:0,h:[],path:[],paths:[],events:[],msg:'',msgKind:'',rc:0};
+st.rc=critical(st.end);
+const $=id=>document.getElementById(id);
+const cvV=$('cvV'),cvD=$('cvD'),cvS=$('cvS'),cvF=$('cvF'),sR=$('sR'),sE=$('sE'),sL=$('sL');
+let C={};
+function readColors(){const cs=getComputedStyle(document.documentElement);
+  ['bg','panel','ink','muted','line','grid','band','stable','unstable','state','warm','cool','ok'].forEach(k=>C[k]=cs.getPropertyValue('--'+k).trim());C.font=cs.getPropertyValue('--display').trim();}
+function prep(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);g.lineJoin='round';g.lineCap='round';return {g:g,w:r.width,h:r.height};}
+function txt(g,s,x,y,col,al,size,wt){g.font=(wt||400)+' '+(size||11.5)+'px '+C.font;g.fillStyle=col;g.textAlign=al||'left';g.fillText(s,x,y);}
+function dot(g,x,y,r,fill,stroke,lw){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=fill;g.fill();if(stroke){g.lineWidth=lw||1.5;g.strokeStyle=stroke;g.stroke();}}
+function axes(g,w,h,m,xl,yl){g.setLineDash([]);g.strokeStyle=C.ink;g.lineWidth=1.2;g.beginPath();g.moveTo(m.l,m.t);g.lineTo(m.l,h-m.b);g.lineTo(w-m.r,h-m.b);g.stroke();
+  if(xl)txt(g,xl,w-m.r,h-4,C.muted,'right');if(yl){g.save();g.translate(12,m.t+(h-m.t-m.b)/2);g.rotate(-Math.PI/2);txt(g,yl,0,0,C.muted,'center');g.restore();}}
+function hline(g,m,w,y){g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.moveTo(m.l,y);g.lineTo(w-m.r,y);g.stroke();}
+function vline(g,m,h,x){g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.moveTo(x,m.t);g.lineTo(x,h-m.b);g.stroke();}
+const XMIN=-1.8,XMAX=3.8;
+const outCol=o=>o==='rate'?C.warm:o==='bif'?C.unstable:C.ok;
+
+// ---------- landscape ----------
+function drawV(){const o=prep(cvV),g=o.g,w=o.w,h=o.h,m={l:30,r:14,t:12,b:32},l=st.l;
+  const X=x=>m.l+(x-XMIN)/(XMAX-XMIN)*(w-m.l-m.r),VLO=-2.6/st.zoom,VHI=2.2/st.zoom,Y=v=>h-m.b-(v-VLO)/(VHI-VLO)*(h-m.t-m.b);
+  for(let x=-1;x<=3;x++){vline(g,m,h,X(x));txt(g,String(x).replace('-','−'),X(x),h-m.b+14,C.muted,'center');}
+  axes(g,w,h,m,'System state x','Potential');
+  g.save();g.beginPath();g.rect(m.l,m.t,w-m.l-m.r,h-m.t-m.b);g.clip();
+  const curve=(ll,col,lw,dash)=>{g.strokeStyle=col;g.lineWidth=lw;g.setLineDash(dash||[]);g.beginPath();for(let i=0;i<=280;i++){const x=XMIN+(XMAX-XMIN)*i/280;g.lineTo(X(x),Math.max(-40,Math.min(h+40,Y(V(x,ll)))));}g.stroke();g.setLineDash([]);};
+  if(l>.01)curve(0,C.muted,1.5,[5,5]);curve(l,C.ink,2.4);
+  if(l<=LF){dot(g,X(bOf(l)),Y(V(bOf(l),l)),4.5,C.panel,C.unstable,2);dot(g,X(aOf(l)),Y(V(aOf(l),l)),4.5,C.stable,C.stable,2);}
+  const yc=Y(V(Cc,l));if(yc<h-m.b-2)dot(g,X(Cc),yc,4.5,C.stable,C.stable,2);
+  const xb=Math.max(XMIN+.05,Math.min(XMAX-.05,st.x));dot(g,X(xb),Math.max(m.t+9,Math.min(h-m.b-9,Y(V(xb,l))-8)),8,C.state,C.ink,1.5);
+  g.restore();
+  txt(g,'alternative state',X(Cc),m.t+12,C.muted,'center',11);
+  if(l<=LF)txt(g,'base state',X(aOf(l)),m.t+12,C.muted,'center',11);else txt(g,'the base well is gone',w-m.r-6,m.t+12,C.unstable,'right',12,500);}
+
+// ---------- state against forcing ----------
+const DM={l:40,r:14,t:12,b:32},L0=0,L1=1.25;
+function drawD(){const o=prep(cvD),g=o.g,w=o.w,h=o.h,m=DM;
+  const X=l=>m.l+(l-L0)/(L1-L0)*(w-m.l-m.r),Y=x=>h-m.b-(x-XMIN)/(XMAX-XMIN)*(h-m.t-m.b);
+  g.fillStyle=C.band;g.fillRect(X(LBI),m.t,X(LF)-X(LBI),h-m.t-m.b);
+  for(let l=0;l<=1.201;l+=.2){vline(g,m,h,X(l));txt(g,l.toFixed(1),X(l),h-m.b+14,C.muted,'center');}
+  for(let x=-1;x<=3;x++){hline(g,m,w,Y(x));txt(g,String(x).replace('-','−'),m.l-6,Y(x)+4,C.muted,'right');}
+  axes(g,w,h,m,'External forcing λ','System state x');
+  txt(g,'Basin instability',(X(LBI)+X(LF))/2,h-m.b-8,C.muted,'center',11);
+  g.setLineDash([2,4]);g.strokeStyle=C.muted;g.lineWidth=1.2;g.beginPath();g.moveTo(X(0),Y(X0));g.lineTo(X(LBI),Y(X0));g.stroke();g.setLineDash([]);
+  const br=(fn,col,dash)=>{g.strokeStyle=col;g.lineWidth=2.6;g.setLineDash(dash||[]);g.beginPath();for(let i=0;i<=200;i++){const l=LF*(1-Math.pow(1-i/200,2));g.lineTo(X(l),Y(fn(l)));}g.stroke();g.setLineDash([]);};
+  br(aOf,C.stable);br(bOf,C.unstable,[7,5]);
+  g.strokeStyle=C.stable;g.lineWidth=2.6;g.beginPath();g.moveTo(X(L0),Y(Cc));g.lineTo(X(L1),Y(Cc));g.stroke();
+  dot(g,X(LF),Y(mOf(LF)),4.5,C.ink,null);txt(g,'Fold',X(LF)+6,Y(mOf(LF))-9,C.ink,'left',12,500);
+  txt(g,'Base state',X(.22),Y(aOf(.22))-10,C.ink,'left',12,500);txt(g,'Alternative state',X(.04),Y(Cc)-8,C.ink,'left',12,500);
+  // end level
+  const xe=X(st.end);g.setLineDash([4,4]);g.strokeStyle=C.ink;g.globalAlpha=.6;g.lineWidth=1;g.beginPath();g.moveTo(xe,m.t);g.lineTo(xe,h-m.b);g.stroke();g.setLineDash([]);g.globalAlpha=1;
+  txt(g,'end of ramp',xe+4,m.t+11,C.muted,st.end>1.05?'right':'left',11);
+  const tr=(p,col,a)=>{if(p.length<2)return;g.strokeStyle=col;g.globalAlpha=a;g.lineWidth=2.5;g.beginPath();p.forEach(q=>g.lineTo(X(q[0]),Y(q[1])));g.stroke();g.globalAlpha=1;};
+  st.paths.forEach(p=>tr(p.pts,outCol(p.out),.55));tr(st.path,st.out?outCol(st.out):C.state,1);
+  dot(g,X(st.l),Y(st.x),7,C.state,C.ink,1.5);}
+
+// ---------- records ----------
+const SM={l:40,r:14,t:12,b:8};
+const tX=(t,w,m)=>m.l+(t-(st.t-HIST))/HIST*(w-m.l-m.r);
+function series(g,w,m,Yf,key,col,lw,dash){g.strokeStyle=col;g.lineWidth=lw;g.setLineDash(dash||[]);g.beginPath();let pen=false;
+  for(let i=0;i<st.h.length;i++){const p=st.h[i],v=p[key];if(!isFinite(v)){pen=false;continue;}const x=tX(p.t,w,m),y=Yf(v);if(pen)g.lineTo(x,y);else{g.moveTo(x,y);pen=true;}}g.stroke();g.setLineDash([]);}
+function marks(g,w,h,m){st.events.forEach(ev=>{const x=tX(ev.t,w,m);if(x<m.l)return;g.strokeStyle=outCol(ev.kind);g.lineWidth=1.5;g.beginPath();g.moveTo(x,m.t);g.lineTo(x,h-m.b);g.stroke();if(ev.label)txt(g,ev.label,x-5,m.t+12,outCol(ev.kind),'right',11.5,600);});}
+function drawS(){const o=prep(cvS),g=o.g,w=o.w,h=o.h,m=SM,Y=x=>h-m.b-(x-XMIN)/(XMAX-XMIN)*(h-m.t-m.b);
+  for(let k=0;k<=4;k++)vline(g,m,h,m.l+k/4*(w-m.l-m.r));
+  for(let x=-1;x<=3;x++){hline(g,m,w,Y(x));txt(g,String(x).replace('-','−'),m.l-6,Y(x)+4,C.muted,'right');}
+  axes(g,w,h,m,'','State x');
+  g.save();g.beginPath();g.rect(m.l,m.t,w-m.l-m.r,h-m.t-m.b);g.clip();
+  series(g,w,m,Y,'a',C.stable,1.6);series(g,w,m,Y,'c',C.stable,1.6);series(g,w,m,Y,'b',C.unstable,1.6,[6,5]);series(g,w,m,Y,'x',C.ink,1.8);marks(g,w,h,m);
+  g.restore();dot(g,w-m.r,Y(st.x),5,C.state,C.ink,1.5);}
+function drawF(){const o=prep(cvF),g=o.g,w=o.w,h=o.h,m={l:40,r:14,t:8,b:28},Y=l=>h-m.b-(l-L0)/(L1-L0)*(h-m.t-m.b);
+  for(let k=0;k<=4;k++){const x=m.l+k/4*(w-m.l-m.r);vline(g,m,h,x);txt(g,k===4?'now':'−'+(40-10*k)+' s',x,h-m.b+14,C.muted,k===4?'right':'center');}
+  [0,.5,1].forEach(l=>{hline(g,m,w,Y(l));txt(g,l.toFixed(1),m.l-6,Y(l)+4,C.muted,'right');});
+  axes(g,w,h,m,'','Forcing λ');
+  g.setLineDash([3,4]);g.strokeStyle=C.muted;g.lineWidth=1;g.beginPath();g.moveTo(m.l,Y(LF));g.lineTo(w-m.r,Y(LF));g.stroke();g.setLineDash([]);txt(g,'fold',m.l+6,Y(LF)-4,C.muted,'left',11);
+  g.save();g.beginPath();g.rect(m.l,m.t,w-m.l-m.r,h-m.t-m.b);g.clip();series(g,w,m,Y,'l',C.cool,2);marks(g,w,h,{l:m.l,r:m.r,t:m.t,b:m.b});g.restore();}
+
+// ---------- readouts ----------
+const fr=r=>r>=10?r.toFixed(0):r>=1?r.toFixed(1):r.toFixed(2);
+function readouts(){$('rL').textContent=st.l.toFixed(2);$('rLs').textContent=st.l>=LF?'past the fold':st.l>=LBI?'in the shaded band':'';
+  $('rX').textContent=st.x.toFixed(2).replace('-','−');$('rR').textContent=st.manual?fr(Math.abs(st.mrate)):fr(st.rate);$('rRs').textContent=st.manual?'per s, by hand':'per s';$('oL').textContent=st.l.toFixed(2);$('oR').textContent=fr(st.rate)+' per s';$('oE').textContent=st.end.toFixed(2);
+  let c,cs,note;
+  if(st.end>=LF){c='any';cs='';note='This end level is past the fold: the base state disappears, so the system tips at any rate.';}
+  else if(!isFinite(st.rc)){c='none';cs='';note='This end level is safe: at the end of the ramp the starting state is still above the threshold, so no ramp rate can tip it.';}
+  else{c=fr(st.rc);cs='per s';const k=st.rate/st.rc;note='The chosen rate is '+(k>=10?k.toFixed(0):k.toFixed(1))+' times the critical rate: '+(k>1?'this ramp will tip.':'this ramp will be tracked.');}
+  $('rC').textContent=c;$('rCs').textContent=cs;$('cNote').textContent=note;
+  const chip=$('chip');let t,col=C.muted;
+  if(st.out==='rate'){t='Rate-induced tipping';col=C.warm;}else if(st.out==='bif'){t='Bifurcation tipping';col=C.unstable;}
+  else if(st.out==='track'){t='Tracked the base state';col=C.ok;}else if(st.run){t='Ramping';col=C.cool;}else if(st.manual){t='Forcing set by hand';col=C.cool;}else t='At the start';
+  chip.textContent=t;chip.style.color=col;
+  const ev=$('event');ev.textContent=st.msg;ev.style.color=st.msgKind?outCol(st.msgKind):C.muted;}
+function draw(){readColors();drawV();drawD();drawS();drawF();readouts();}
+
+// ---------- time stepping ----------
+let last=performance.now();
+function tick(now){const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;const n=10,hh=dt/n,lPrev=st.l;
+  for(let i=0;i<n;i++){if(st.run&&st.l<st.end)st.l=Math.min(st.end,st.l+st.rate*hh);st.x+=fx(st.x,st.l)*hh;}
+  st.t+=dt;
+  if(st.run)sL.value=st.l;
+  if(dt>0)st.mrate+=((st.l-lPrev)/dt-st.mrate)*Math.min(1,dt*5);
+  if((st.run||st.manual)&&!st.out){
+    const tipped=st.l<LF?st.x<bOf(st.l)-.05:st.x<mOf(st.l)-.4;
+    if(tipped){st.out=st.l<.98?'rate':'bif';st.events.push({t:st.t,kind:st.out,label:st.out==='rate'?'rate':'bifurcation'});st.msgKind=st.out;
+      st.msg=st.out==='rate'?'Tipped at λ = '+st.l.toFixed(2)+', before the fold at 1. The base state still exists, but the threshold overtook the lagging state: rate-induced tipping.':
+        'Tipped at λ = '+st.l.toFixed(2)+', where the base state ends at the fold: bifurcation tipping.';}
+    else if(st.run&&st.l>=st.end&&st.end<LF&&Math.abs(st.x-aOf(st.end))<.03){st.out='track';st.msgKind='track';st.msg='The ramp ended at λ = '+st.end.toFixed(2)+' and the state settled on the base state: it tracked the moving well.';}}
+  while(st.t-st.ts>=DS){st.ts+=DS;st.h.push({t:st.ts,x:st.x,l:st.l,a:aOf(st.l),b:bOf(st.l),c:Cc});
+    if(st.run||st.manual){const L=st.path[st.path.length-1];if(!L||Math.abs(L[0]-st.l)>.004||Math.abs(L[1]-st.x)>.02)st.path.push([st.l,st.x]);}}
+  while(st.h.length&&st.h[0].t<st.t-HIST-1)st.h.shift();
+  while(st.events.length&&st.events[0].t<st.t-HIST-1)st.events.shift();
+  draw();requestAnimationFrame(tick);}
+
+// ---------- controls ----------
+function reset(keepMsg){if(st.path.length>1&&st.out){st.paths.push({pts:st.path,out:st.out});if(st.paths.length>4)st.paths.shift();}
+  st.path=[];st.l=0;st.x=X0;st.run=false;st.manual=false;sL.value=0;st.out='';st.h.push({t:st.t,x:NaN,l:NaN,a:NaN,b:NaN,c:NaN});if(!keepMsg){st.msg='Choose a ramp and run it. The system starts on the base state at λ = 0.';st.msgKind='';}}
+function start(){reset(true);st.run=true;st.manual=false;st.path=[[0,X0]];st.msgKind='';st.msg='Ramping λ from 0 to '+st.end.toFixed(2)+' at '+fr(st.rate)+' per s.';st.events.push({t:st.t,kind:'track',label:''});}
+function setRate(r){st.rate=Math.max(.0316,Math.min(7.94,r));sR.value=Math.log10(st.rate);}
+function setEnd(e){st.end=e;sE.value=e;st.rc=critical(e);}
+sR.addEventListener('input',()=>{st.rate=Math.pow(10,+sR.value);});
+sE.addEventListener('input',()=>{st.end=+sE.value;st.rc=critical(st.end);});
+$('bRun').addEventListener('click',start);
+sL.addEventListener('input',()=>{
+  if(!st.manual){if(st.path.length>1&&st.out){st.paths.push({pts:st.path,out:st.out});if(st.paths.length>4)st.paths.shift();}
+    const inBase=st.l<=LF&&st.x>bOf(st.l);st.path=[[st.l,st.x]];st.manual=true;st.run=false;st.events.push({t:st.t,kind:'track',label:''});
+    if(inBase){st.out='';st.msgKind='';st.msg='Forcing moved by hand. The ramp rate tile shows how fast you are moving it.';}
+    else st.msg='The system is already in the alternative state and stays there whatever the forcing. Reset to the start to try again.';}
+  st.l=+sL.value;});
+$('bRs').addEventListener('click',()=>reset(false));
+$('bClr').addEventListener('click',()=>{st.paths=[];});
+$('bSlow').addEventListener('click',()=>{setEnd(.9);setRate(st.rc*.35);start();});
+$('bFast').addEventListener('click',()=>{setEnd(.9);setRate(st.rc*2.5);start();});
+$('bFold').addEventListener('click',()=>{setEnd(1.15);setRate(critical(.9)*.35);start();});
+$('sZ').addEventListener('input',()=>{st.zoom=Math.pow(10,+$('sZ').value);$('oZ').textContent='×'+(st.zoom<10?st.zoom.toFixed(1):st.zoom.toFixed(0));});
+(function(){const sw=$('swLight'),root=document.documentElement,mq=matchMedia('(prefers-color-scheme:dark)');
+  const isLight=()=>root.dataset.theme?root.dataset.theme==='light':!mq.matches;
+  let saved=null;try{saved=localStorage.getItem('rate-theme');}catch(_){ }
+  if(saved==='light'||saved==='dark')root.dataset.theme=saved;
+  sw.checked=isLight();
+  sw.addEventListener('change',()=>{const t=sw.checked?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('rate-theme',t);}catch(_){ }});
+  mq.addEventListener('change',()=>{sw.checked=isLight();});
+  new MutationObserver(()=>{sw.checked=isLight();}).observe(root,{attributes:true,attributeFilter:['data-theme']});})();
+reset(false);
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

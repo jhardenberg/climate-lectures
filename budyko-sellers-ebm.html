@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budyko–Sellers bistability</title>
+<meta name="claude:search" content="Interactive explainer for the zero-dimensional Budyko–Sellers energy balance climate model. Move the solar constant or slide along the equilibrium curve and watch three linked plots change together: absorbed versus emitted energy, the potential V(T) with a rolling ball, and the bifurcation diagram with its ice-free, unstable and snowball branches. Shows hysteresis, tipping points and Snowball Earth.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: left column stacks the two plots that share the temperature axis, so crossings sit above wells; right column holds the bifurcation diagram and the controls. */
+:root{--bg:#f3f5f8;--panel:#ffffff;--ink:#16212e;--muted:#5d6b7b;--line:#d5dbe3;--grid:#e6eaf0;
+--emit:#2b8a3e;--absorb:#1b62c4;--stable:#1b62c4;--unstable:#d6336c;--state:#f2a900;--warm:#d9480f;--cool:#0b7285;
+--display:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10161d;--panel:#18212b;--ink:#e6ecf2;--muted:#94a3b3;--line:#2c3947;--grid:#222d39;--emit:#69db7c;--absorb:#74b0ff;--stable:#74b0ff;--unstable:#ff7aa5;--state:#ffc832;--warm:#ff922b;--cool:#3bc9db}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10161d;--panel:#18212b;--ink:#e6ecf2;--muted:#94a3b3;--line:#2c3947;--grid:#222d39;--emit:#69db7c;--absorb:#74b0ff;--stable:#74b0ff;--unstable:#ff7aa5;--state:#ffc832;--warm:#ff922b;--cool:#3bc9db}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--display);padding:20px 16px 40px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2{margin:0;text-wrap:balance}
+sub,sup{font-size:.72em;line-height:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+canvas{display:block;width:100%;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:flex-end;justify-content:space-between}
+h1{font-size:24px;font-weight:600;letter-spacing:-.01em}
+.lede{margin:4px 0 0;color:var(--muted);max-width:62ch}
+.eq{font-family:var(--mono);font-size:13.5px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;white-space:nowrap;overflow-x:auto;max-width:100%}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:100%}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;cursor:pointer;user-select:none}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw .track{width:34px;height:20px;border-radius:99px;background:var(--line);border:1px solid var(--muted);position:relative;transition:background .15s}
+.sw .track::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.sw input:checked+.track{background:var(--absorb);border-color:var(--absorb)}
+.sw input:checked+.track::after{transform:translateX(14px);background:var(--panel)}
+.sw input:focus-visible+.track{outline:2px solid var(--state);outline-offset:2px}
+</style>
+<header>
+  <div>
+    <h1>Budyko–Sellers bistability</h1>
+    <p class="lede">The 0-dimensional energy balance model from the lecture. Change the solar constant or slide along the equilibrium curve, and the energy balance, the potential and the bifurcation diagram move together.</p>
+  </div>
+  <div class="side">
+  <label class="sw" for="swLight"><input type="checkbox" id="swLight" role="switch"><span class="track" aria-hidden="true"></span>Light background</label>
+  <div class="eq">C dT/dt = (S/4)(1 − α(T)) − εσT<sup>4</sup> = −dV/dT</div>
+  </div>
+</header>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .v{font-family:var(--mono);font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:12px;color:var(--muted);font-weight:400}
+#chip{display:inline-block;font-size:13px;font-weight:500;padding:2px 9px;border-radius:99px;border:1.5px solid currentColor;margin-top:3px}
+</style>
+<section class="tiles" aria-live="off">
+  <div class="tile"><div class="k">Solar constant S</div><div class="v"><span id="rS"></span> <small>W/m² · <span id="rs"></span> S₀</small></div></div>
+  <div class="tile"><div class="k">Global temperature T</div><div class="v"><span id="rT"></span> <small>K · <span id="rC"></span> °C</small></div></div>
+  <div class="tile"><div class="k">Albedo α(T)</div><div class="v"><span id="rA"></span> <small id="rIce"></small></div></div>
+  <div class="tile"><div class="k">Net flux, absorbed − emitted</div><div class="v"><span id="rF"></span> <small>W/m²</small></div></div>
+  <div class="tile"><div class="k">State</div><div id="chip"></div></div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+h2{font-size:15px;font-weight:600}
+.cap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:22px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:5px}
+.legend i.dash{border-top-style:dashed}
+.legend i.dot{width:10px;height:10px;border:1.5px solid var(--ink);border-radius:50%;background:var(--state)}
+.hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+#cvE{height:300px}#cvV{height:270px}#cvB{height:380px}
+#cvE,#cvV{cursor:ew-resize}#cvB{cursor:crosshair}
+</style>
+<div class="grid">
+  <div class="col">
+    <section class="panel">
+      <div class="cap"><h2>Energy balance</h2>
+        <div class="legend"><span><i style="border-color:var(--emit)"></i>Emitted εσT⁴</span><span><i class="dash" style="border-color:var(--absorb)"></i>Absorbed (S/4)(1−α)</span><span><i class="dot"></i>Current T</span></div></div>
+      <canvas id="cvE" role="img" aria-label="Absorbed and emitted energy against temperature. The crossings are the equilibrium temperatures."></canvas>
+    </section>
+    <section class="panel">
+      <div class="cap"><h2>Potential V(T)</h2>
+        <div class="legend"><span><i class="dot" style="background:var(--stable);border-color:var(--stable)"></i>Minimum, stable</span><span><i class="dot" style="background:var(--panel);border-color:var(--unstable)"></i>Maximum, unstable</span></div></div>
+      <canvas id="cvV" role="img" aria-label="Potential V of T with a ball at the current temperature. Minima are stable equilibria, the maximum is unstable."></canvas>
+      <p class="hint"><b id="vNote" style="color:var(--ink);font-weight:500"></b> Both plots share the temperature axis: each crossing above sits over a minimum or maximum of V. Drag in either plot to place the climate at a temperature, then release to let it roll. The vertical scale of V depends only on S, so the curve stays still while the ball moves.</p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="panel">
+      <div class="cap"><h2>Bifurcation diagram</h2>
+        <div class="legend"><span><i style="border-color:var(--stable)"></i>Stable</span><span><i class="dash" style="border-color:var(--unstable)"></i>Unstable</span><span><i style="border-color:var(--state);opacity:.7"></i>Path taken</span></div></div>
+      <canvas id="cvB" role="img" aria-label="Equilibrium temperature against solar constant, with ice-covered, unstable and ice-free branches."></canvas>
+      <p class="hint">Drag along the curve to move the state to any equilibrium, including the unstable branch.</p>
+    </section>
+
+<style>
+.ctl{display:flex;flex-direction:column;gap:14px}
+.row label{display:flex;justify-content:space-between;gap:10px;font-weight:500;font-size:14px}
+.row output{font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin:6px 0 0;accent-color:var(--absorb)}
+.row .sub{font-size:12.5px;color:var(--muted);margin:2px 0 0}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 13.5px var(--display);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--absorb);border-color:var(--absorb);color:var(--panel)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--state);outline-offset:2px}
+</style>
+    <section class="panel ctl">
+      <div class="row">
+        <label for="sS">Solar constant S / S₀ <output id="oS" for="sS"></output></label>
+        <input type="range" id="sS" min="0.5" max="2" step="0.002" value="1">
+        <p class="sub">The temperature relaxes to the nearest equilibrium, so the branch it sits on depends on where it came from.</p>
+      </div>
+      <div class="row">
+        <label for="sP">Position along the equilibrium curve <output id="oP" for="sP"></output></label>
+        <input type="range" id="sP" min="0" max="1000" step="1" value="0">
+        <p class="sub">Moves S and T together along the curve and holds the state there, even where it is unstable.</p>
+      </div>
+      <div class="btns">
+        <button id="bDn" type="button">Nudge 3 K colder</button>
+        <button id="bUp" type="button">Nudge 3 K warmer</button>
+        <button id="bSw" type="button" class="primary">Sweep S down and up</button>
+        <button id="bRs" type="button">Present day</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<style>
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 28px;font-size:14px}
+.notes p{margin:0;max-width:65ch}
+.notes b{font-weight:600}
+.params{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin:0}
+</style>
+<section class="panel">
+  <div class="notes">
+    <p><b>Changing S.</b> Only the dashed absorbed curve scales with S. Its crossings with the emitted curve slide apart or together, and the potential tilts. At points A and C a crossing and a well disappear together, and the climate has to jump to the other branch.</p>
+    <p><b>Moving along the curve.</b> On the two solid branches the ball sits at the bottom of a well. On the dashed branch it balances on the hilltop between them: nudge it and it rolls to the ice-free or the snowball state.</p>
+    <p><b>Hysteresis.</b> Run the sweep. Cooling past A freezes the planet, and it stays frozen on the way back until S passes C, far above today's value.</p>
+  </div>
+  <p class="params" style="margin-top:12px">Illustrative parameters: S₀ = 1361 W/m², ε = 0.61, α<sub>i</sub> = 0.65 for T ≤ T<sub>i</sub> = 263.15 K, α<sub>g</sub> = 0.30 for T ≥ T<sub>g</sub> = 283.15 K, linear in between. V(T) = εσT⁵/5 − (S/4)∫(1−α)dT. Time is accelerated. T₁, T₂, T₃ are solutions ③, ②, ① of slide 2.</p>
+</section>
+
+</div>
+<script>
+(function(){
+"use strict";
+// ---------- model ----------
+const SIG=5.670374e-8, EPS=0.61, S0=1361, AI=0.65, AG=0.30, TI=263.15, TG=283.15;
+const B=(AI-AG)/(TG-TI), ES=EPS*SIG;
+const alpha=T=>T<=TI?AI:T>=TG?AG:AG+B*(TG-T);
+const emit=T=>ES*T*T*T*T;
+const absorb=(T,s)=>s*S0/4*(1-alpha(T));
+const f=(T,s)=>absorb(T,s)-emit(T);
+const sEq=T=>4*emit(T)/(1-alpha(T))/S0;
+function coalb(T){ if(T<=TI) return (1-AI)*(T-TI);
+  if(T<TG){const u=T-TI;return (1-AI)*u+B*u*u/2;}
+  const d=TG-TI;return (1-AI)*d+B*d*d/2+(1-AG)*(T-TG);}
+const V=(T,s)=>ES*Math.pow(T,5)/5-s*S0/4*coalb(T);
+const sA=sEq(TG), sC=sEq(TI);
+const Tice=s=>Math.pow(s*S0*(1-AI)/(4*ES),.25), Twarm=s=>Math.pow(s*S0*(1-AG)/(4*ES),.25);
+function equilibria(s){ const e=[]; const t1=Tice(s); if(t1<=TI) e.push({T:t1,k:1});
+  if(s>sA&&s<sC){let a=TI,b=TG;for(let i=0;i<50;i++){const m=(a+b)/2;if(f(m,s)<0)a=m;else b=m;} e.push({T:(a+b)/2,k:2});}
+  const t3=Twarm(s); if(t3>=TG) e.push({T:t3,k:3}); return e;}
+
+// ---------- axes ----------
+const TMIN=195,TMAX=345,SMIN=0.5,SMAX=2,EMAX=520;
+// equilibrium curve, parametrised by arc length in the diagram
+const tab=(function(){const lo=Tice(SMIN),hi=Twarm(SMAX),Ts=[];for(let i=0;i<=600;i++)Ts.push(lo+(hi-lo)*i/600);
+  Ts.push(TI,TG);Ts.sort((a,b)=>a-b);const s=Ts.map(sEq),c=[0];
+  for(let i=1;i<Ts.length;i++)c.push(c[i-1]+Math.hypot((s[i]-s[i-1])/(SMAX-SMIN),(Ts[i]-Ts[i-1])/(TMAX-TMIN)));
+  return {T:Ts,s:s,c:c,L:c[c.length-1]};})();
+function curveAt(p){const t=p*tab.L;let i=1;while(i<tab.c.length-1&&tab.c[i]<t)i++;
+  const u=(t-tab.c[i-1])/((tab.c[i]-tab.c[i-1])||1);const T=tab.T[i-1]+u*(tab.T[i]-tab.T[i-1]);return {T:T,s:sEq(T)};}
+function posOfT(T){let i=1;while(i<tab.T.length-1&&tab.T[i]<T)i++;
+  const u=Math.max(0,Math.min(1,(T-tab.T[i-1])/(tab.T[i]-tab.T[i-1])));return (tab.c[i-1]+u*(tab.c[i]-tab.c[i-1]))/tab.L;}
+
+// ---------- state ----------
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const K=3;                       // K per (W/m²) per second of screen time
+const st={s:1,T:Twarm(1),pinned:false,held:false,sweep:null,trail:[],vlo:0,vhi:1,vinit:false};
+let dirty=true;
+const $=id=>document.getElementById(id);
+const cvE=$('cvE'),cvV=$('cvV'),cvB=$('cvB'),sS=$('sS'),sP=$('sP');
+
+let C={};
+function readColors(){const cs=getComputedStyle(document.documentElement);
+  ['bg','panel','ink','muted','line','grid','emit','absorb','stable','unstable','state','warm','cool'].forEach(k=>C[k]=cs.getPropertyValue('--'+k).trim());
+  C.font=cs.getPropertyValue('--display').trim();}
+
+function prep(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);
+  g.lineJoin='round';g.lineCap='round';return {g:g,w:r.width,h:r.height};}
+const M={l:46,r:14,t:12,b:34};
+const xT=(T,w)=>M.l+(T-TMIN)/(TMAX-TMIN)*(w-M.l-M.r);
+const Tx=(x,w)=>TMIN+(x-M.l)/(w-M.l-M.r)*(TMAX-TMIN);
+function txt(g,s,x,y,col,al,size,wt){g.font=(wt||400)+' '+(size||11.5)+'px '+C.font;g.fillStyle=col;g.textAlign=al||'left';g.fillText(s,x,y);}
+function tsub(g,base,sub,x,y,col,al){g.font='500 12px '+C.font;const wb=g.measureText(base).width;g.font='500 9px '+C.font;const ws=g.measureText(sub).width;
+  let x0=x;if(al==='center')x0=x-(wb+ws)/2;else if(al==='right')x0=x-wb-ws;
+  g.fillStyle=col;g.textAlign='left';g.font='500 12px '+C.font;g.fillText(base,x0,y);g.font='500 9px '+C.font;g.fillText(sub,x0+wb,y+3);}
+function dot(g,x,y,r,fill,stroke,lw){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=fill;g.fill();if(stroke){g.lineWidth=lw||1.5;g.strokeStyle=stroke;g.stroke();}}
+function frameT(g,w,h,ylab){ // shared temperature axis
+  g.lineWidth=1;g.strokeStyle=C.grid;g.setLineDash([]);
+  for(let T=200;T<=340;T+=20){const x=xT(T,w);g.beginPath();g.moveTo(x,M.t);g.lineTo(x,h-M.b);g.stroke();txt(g,T,x,h-M.b+14,C.muted,'center');}
+  g.setLineDash([3,4]);g.strokeStyle=C.muted;
+  [[TI,'i'],[TG,'g']].forEach(a=>{const x=xT(a[0],w);g.beginPath();g.moveTo(x,M.t);g.lineTo(x,h-M.b);g.stroke();tsub(g,'T',a[1],x,M.t+11,C.muted,a[1]==='i'?'right':'left');});
+  g.setLineDash([]);g.strokeStyle=C.ink;g.lineWidth=1.2;g.beginPath();g.moveTo(M.l,M.t);g.lineTo(M.l,h-M.b);g.lineTo(w-M.r,h-M.b);g.stroke();
+  txt(g,'Temperature T (K)',w-M.r,h-6,C.muted,'right');
+  g.save();g.translate(12,M.t+(h-M.t-M.b)/2);g.rotate(-Math.PI/2);txt(g,ylab,0,0,C.muted,'center');g.restore();}
+const kcol=k=>k===2?C.unstable:C.stable;
+
+// ---------- energy balance plot ----------
+function drawE(eq){const o=prep(cvE),g=o.g,w=o.w,h=o.h;
+  const yE=E=>h-M.b-E/EMAX*(h-M.t-M.b);
+  frameT(g,w,h,'Energy flux (W/m²)');
+  for(let E=100;E<=500;E+=100){g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.moveTo(M.l,yE(E));g.lineTo(w-M.r,yE(E));g.stroke();txt(g,E,M.l-6,yE(E)+4,C.muted,'right');}
+  g.save();g.beginPath();g.rect(M.l,M.t,w-M.l-M.r,h-M.t-M.b);g.clip();
+  // surplus / deficit shading
+  const n=220;g.globalAlpha=.13;
+  for(let i=0;i<n;i++){const a=TMIN+(TMAX-TMIN)*i/n,b=TMIN+(TMAX-TMIN)*(i+1)/n,m=(a+b)/2;
+    g.fillStyle=f(m,st.s)>0?C.warm:C.cool;g.beginPath();g.moveTo(xT(a,w),yE(absorb(a,st.s)));g.lineTo(xT(b,w),yE(absorb(b,st.s)));g.lineTo(xT(b,w),yE(emit(b)));g.lineTo(xT(a,w),yE(emit(a)));g.fill();}
+  g.globalAlpha=1;
+  g.strokeStyle=C.emit;g.lineWidth=2.4;g.beginPath();
+  for(let i=0;i<=n;i++){const T=TMIN+(TMAX-TMIN)*i/n;g.lineTo(xT(T,w),yE(emit(T)));}g.stroke();
+  g.strokeStyle=C.absorb;g.setLineDash([7,5]);g.beginPath();
+  [TMIN,TI,TG,TMAX].forEach(T=>g.lineTo(xT(T,w),yE(absorb(T,st.s))));g.stroke();g.setLineDash([]);
+  g.restore();
+  eq.forEach(e=>{const x=xT(e.T,w),y=yE(emit(e.T));dot(g,x,y,5,e.k===2?C.panel:kcol(e.k),kcol(e.k),2);tsub(g,'T',String(e.k),x+(e.k===2?-9:8),y+(e.k===2?-8:16),C.ink,e.k===2?'right':'left');});
+  // current state
+  const x=xT(st.T,w),ya=yE(absorb(st.T,st.s)),ye=yE(emit(st.T)),F=f(st.T,st.s),col=F>0?C.warm:C.cool;
+  g.strokeStyle=C.muted;g.lineWidth=1;g.beginPath();g.moveTo(x,h-M.b);g.lineTo(x,Math.min(ya,ye));g.stroke();
+  if(Math.abs(F)>.05){g.strokeStyle=col;g.lineWidth=3.5;g.beginPath();g.moveTo(x,ya);g.lineTo(x,ye);g.stroke();
+    const ym=h-M.b-10,len=Math.max(10,Math.min(60,Math.abs(F)*1.2))*Math.sign(F);
+    g.lineWidth=2;g.beginPath();g.moveTo(x,ym);g.lineTo(x+len,ym);g.stroke();
+    g.fillStyle=col;g.beginPath();g.moveTo(x+len+6*Math.sign(F),ym);g.lineTo(x+len,ym-4.5);g.lineTo(x+len,ym+4.5);g.fill();}
+  dot(g,x,ye,6,C.state,C.ink,1.5);
+  txt(g,'absorbed > emitted: warms',M.l+8,M.t+12,C.warm,'left',11);txt(g,'emitted > absorbed: cools',M.l+8,M.t+27,C.cool,'left',11);}
+
+// ---------- potential plot ----------
+function vRange(){ // depends on S only: continuous in S, independent of the ball and of which equilibria exist
+  const lo=Math.max(TMIN,Math.min(Tice(st.s),TI)-18),hi=Math.min(TMAX,Math.max(Twarm(st.s),TG)+10);let a=Infinity,b=-Infinity;
+  for(let i=0;i<=200;i++){const v=V(lo+(hi-lo)*i/200,st.s);if(v<a)a=v;if(v>b)b=v;}
+  const pad=Math.max(1,(b-a))*.1;return [a-pad*1.6,b+pad];}
+function drawV(eq){const o=prep(cvV),g=o.g,w=o.w,h=o.h;
+  const yV=v=>h-M.b-(v-st.vlo)/(st.vhi-st.vlo)*(h-M.t-M.b);
+  frameT(g,w,h,'Potential V(T)');
+  g.save();g.beginPath();g.rect(M.l,M.t,w-M.l-M.r,h-M.t-M.b);g.clip();
+  eq.forEach(e=>{const x=xT(e.T,w);g.strokeStyle=kcol(e.k);g.globalAlpha=.45;g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(x,yV(V(e.T,st.s)));g.lineTo(x,h-M.b);g.stroke();});
+  g.globalAlpha=1;g.setLineDash([]);
+  g.strokeStyle=C.ink;g.lineWidth=2.4;g.beginPath();const n=300;
+  for(let i=0;i<=n;i++){const T=TMIN+(TMAX-TMIN)*i/n;g.lineTo(xT(T,w),Math.max(-50,Math.min(h+50,yV(V(T,st.s)))));}g.stroke();
+  eq.forEach(e=>{const x=xT(e.T,w),y=yV(V(e.T,st.s));dot(g,x,y,4.5,e.k===2?C.panel:kcol(e.k),kcol(e.k),2);tsub(g,'T',String(e.k),x,y+(e.k===2?-12:20),C.ink,'center');});
+  const x=xT(st.T,w),y=Math.max(M.t+8,yV(V(st.T,st.s))-8);dot(g,x,y,8,C.state,C.ink,1.5);
+  g.restore();
+  $('vNote').textContent=eq.length===1?'One well: only the '+(eq[0].k===1?'snowball':'ice-free')+' state exists at this S.':'Two wells separated by a barrier at T₂.';}
+
+// ---------- bifurcation diagram ----------
+const MB={l:50,r:16,t:14,b:36};
+const bx=(s,w)=>MB.l+(s-SMIN)/(SMAX-SMIN)*(w-MB.l-MB.r), by=(T,h)=>h-MB.b-(T-TMIN)/(TMAX-TMIN)*(h-MB.t-MB.b);
+function arrow(g,x,y0,y1,col){g.strokeStyle=col;g.fillStyle=col;g.lineWidth=1.2;g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.stroke();
+  const d=Math.sign(y1-y0);g.beginPath();g.moveTo(x,y1);g.lineTo(x-4,y1-8*d);g.lineTo(x+4,y1-8*d);g.fill();}
+function drawB(eq){const o=prep(cvB),g=o.g,w=o.w,h=o.h;
+  g.lineWidth=1;
+  [0.5,1,1.5,2].forEach(s=>{const x=bx(s,w);g.strokeStyle=C.grid;g.beginPath();g.moveTo(x,MB.t);g.lineTo(x,h-MB.b);g.stroke();txt(g,s.toFixed(1),x,h-MB.b+15,C.muted,'center');});
+  [200,250,300].forEach(T=>{const y=by(T,h);g.strokeStyle=C.grid;g.beginPath();g.moveTo(MB.l,y);g.lineTo(w-MB.r,y);g.stroke();txt(g,T,MB.l-6,y+4,C.muted,'right');});
+  g.setLineDash([3,4]);g.strokeStyle=C.muted;
+  [[TI,'i'],[TG,'g']].forEach(a=>{const y=by(a[0],h);g.beginPath();g.moveTo(MB.l,y);g.lineTo(w-MB.r,y);g.stroke();tsub(g,'T',a[1],w-MB.r-4,y+(a[1]==='i'?14:-5),C.muted,'right');});
+  let x1=bx(1,w);g.beginPath();g.moveTo(x1,MB.t);g.lineTo(x1,h-MB.b);g.stroke();g.setLineDash([]);
+  txt(g,'present day',x1+4,h-MB.b-6,C.muted,'left',11);
+  g.strokeStyle=C.ink;g.lineWidth=1.2;g.beginPath();g.moveTo(MB.l,MB.t);g.lineTo(MB.l,h-MB.b);g.lineTo(w-MB.r,h-MB.b);g.stroke();
+  txt(g,'S / S₀',w-MB.r,h-6,C.muted,'right');
+  g.save();g.translate(12,MB.t+(h-MB.t-MB.b)/2);g.rotate(-Math.PI/2);txt(g,'Equilibrium temperature (K)',0,0,C.muted,'center');g.restore();
+  // jumps at the folds
+  arrow(g,bx(sA,w),by(TG,h)+8,by(Tice(sA),h)-7,C.muted);arrow(g,bx(sC,w),by(TI,h)-8,by(Twarm(sC),h)+7,C.muted);
+  // branches
+  function seg(a,b,col,dash){g.strokeStyle=col;g.lineWidth=2.6;g.setLineDash(dash||[]);g.beginPath();
+    for(let i=0;i<=80;i++){const T=a+(b-a)*i/80;g.lineTo(bx(sEq(T),w),by(T,h));}g.stroke();g.setLineDash([]);}
+  seg(tab.T[0],TI,C.stable);seg(TG,tab.T[tab.T.length-1],C.stable);seg(TI,TG,C.unstable,[7,5]);
+  txt(g,'Ice-free state',bx(1.62,w),by(Twarm(1.62),h)+22,C.ink,'left',12,500);
+  txt(g,'Ice-covered state',bx(0.95,w),by(Tice(0.95),h)+24,C.ink,'left',12,500);
+  dot(g,bx(sA,w),by(TG,h),4,C.warm,null);txt(g,'A',bx(sA,w)-8,by(TG,h)-6,C.ink,'right',12.5,600);
+  dot(g,bx(sC,w),by(TI,h),4,C.warm,null);txt(g,'C',bx(sC,w)+8,by(TI,h)+14,C.ink,'left',12.5,600);
+  // path taken
+  if(st.trail.length>1){g.strokeStyle=C.state;g.globalAlpha=.7;g.lineWidth=3;g.beginPath();st.trail.forEach(p=>g.lineTo(bx(p[0],w),by(p[1],h)));g.stroke();g.globalAlpha=1;}
+  // current S and its equilibria
+  const xs=bx(st.s,w);g.strokeStyle=C.ink;g.globalAlpha=.55;g.lineWidth=1;g.beginPath();g.moveTo(xs,MB.t);g.lineTo(xs,h-MB.b);g.stroke();g.globalAlpha=1;
+  eq.forEach(e=>{const y=by(e.T,h);dot(g,xs,y,4.5,e.k===2?C.panel:kcol(e.k),kcol(e.k),2);tsub(g,'T',String(e.k),xs+9,y+(e.k===2?-6:14),C.ink,'left');});
+  dot(g,xs,by(st.T,h),7,C.state,C.ink,1.5);}
+
+// ---------- readouts ----------
+function settled(){return Math.abs(f(st.T,st.s))<0.03;}
+function readouts(eq){const F=f(st.T,st.s),a=alpha(st.T);
+  $('rS').textContent=(st.s*S0).toFixed(0);$('rs').textContent=st.s.toFixed(3);
+  $('rT').textContent=st.T.toFixed(1);$('rC').textContent=(st.T-273.15).toFixed(1).replace('-','−');
+  $('rA').textContent=a.toFixed(3);$('rIce').textContent=st.T<=TI?'ice covered':st.T>=TG?'ice free':'partial ice';
+  $('rF').textContent=(F>=0?'+':'−')+Math.abs(F).toFixed(1);
+  const chip=$('chip');let t,c;
+  if(st.held){t='Held by you';c=C.muted;}
+  else if(settled()||st.pinned){
+    if(st.T>TI+.01&&st.T<TG-.01){t='Unstable equilibrium';c=C.unstable;}
+    else if(Math.abs(st.T-TG)<=.01||Math.abs(st.T-TI)<=.01){t='Tipping point '+(st.T>270?'A':'C');c=C.warm;}
+    else{t=st.T>=TG?'Stable, ice free':'Stable, snowball';c=C.stable;}}
+  else{t=F>0?'Warming':'Cooling';c=F>0?C.warm:C.cool;}
+  chip.textContent=t;chip.style.color=c;
+  $('oS').textContent=st.s.toFixed(3)+'  ('+(st.s*S0).toFixed(0)+' W/m²)';
+  $('oP').textContent=st.T<=TI?'ice-covered branch':st.T>=TG?'ice-free branch':'unstable branch';}
+
+function draw(){readColors();const eq=equilibria(st.s);
+  const r=vRange();st.vlo=r[0];st.vhi=r[1];drawE(eq);drawV(eq);drawB(eq);readouts(eq);}
+
+// ---------- time stepping ----------
+const SW=[0.75,1.55,1.0];let last=performance.now();
+function tick(now){const dt=Math.min(.05,(now-last)/1000);last=now;const T0=st.T,s0=st.s;
+  if(st.sweep!==null){const tgt=SW[st.sweep],step=0.09*dt*(reduce?3:1);
+    if(Math.abs(tgt-st.s)<=step){st.s=tgt;st.sweep++;if(st.sweep>=SW.length)stopSweep();}else st.s+=Math.sign(tgt-st.s)*step;
+    sS.value=st.s;}
+  if(!st.pinned&&!st.held){const n=reduce?600:6,hh=reduce?.01:dt/6;
+    for(let i=0;i<n;i++){st.T+=K*f(st.T,st.s)*hh;}
+    st.T=Math.max(TMIN+1,Math.min(TMAX-1,st.T));}
+  if(Math.abs(st.T-T0)>1e-4||st.s!==s0){dirty=true;
+    if(!st.pinned&&!st.held){const L=st.trail[st.trail.length-1];if(!L||Math.abs(L[0]-st.s)>.003||Math.abs(L[1]-st.T)>.4){st.trail.push([st.s,st.T]);if(st.trail.length>1500)st.trail.shift();}}
+    if(document.activeElement!==sP)sP.value=Math.round(posOfT(st.T)*1000);}
+  if(dirty){dirty=false;draw();}
+  requestAnimationFrame(tick);}
+
+// ---------- controls ----------
+function stopSweep(){st.sweep=null;$('bSw').textContent='Sweep S down and up';}
+sS.addEventListener('input',()=>{stopSweep();st.s=+sS.value;st.pinned=false;dirty=true;});
+sP.addEventListener('input',()=>{stopSweep();const p=curveAt(sP.value/1000);st.T=p.T;st.s=Math.max(SMIN,Math.min(SMAX,p.s));st.pinned=true;st.trail=[];sS.value=st.s;dirty=true;});
+$('bUp').addEventListener('click',()=>{st.T+=3;st.pinned=false;dirty=true;});
+$('bDn').addEventListener('click',()=>{st.T-=3;st.pinned=false;dirty=true;});
+$('bSw').addEventListener('click',()=>{if(st.sweep!==null){stopSweep();return;}st.pinned=false;st.trail=[];st.sweep=0;$('bSw').textContent='Stop sweep';});
+$('bRs').addEventListener('click',()=>{stopSweep();st.s=1;st.T=Twarm(1);st.pinned=false;st.trail=[];sS.value=1;sP.value=Math.round(posOfT(st.T)*1000);dirty=true;});
+function dragT(cv){let down=false;
+  const set=e=>{const r=cv.getBoundingClientRect();st.T=Math.max(TMIN+1,Math.min(TMAX-1,Tx(e.clientX-r.left,r.width)));st.held=true;st.pinned=false;stopSweep();dirty=true;};
+  cv.addEventListener('pointerdown',e=>{down=true;try{cv.setPointerCapture(e.pointerId);}catch(_){ }set(e);});
+  cv.addEventListener('pointermove',e=>{if(down)set(e);});
+  const up=()=>{if(down){down=false;st.held=false;dirty=true;}};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);}
+dragT(cvE);dragT(cvV);
+(function(){let down=false;
+  const set=e=>{const r=cvB.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;let best=0,bd=Infinity;
+    for(let i=0;i<tab.T.length;i++){const d=Math.hypot(bx(tab.s[i],r.width)-px,by(tab.T[i],r.height)-py);if(d<bd){bd=d;best=i;}}
+    stopSweep();st.trail=[];st.T=tab.T[best];st.s=Math.max(SMIN,Math.min(SMAX,tab.s[best]));st.pinned=true;sS.value=st.s;sP.value=Math.round(tab.c[best]/tab.L*1000);dirty=true;};
+  cvB.addEventListener('pointerdown',e=>{down=true;try{cvB.setPointerCapture(e.pointerId);}catch(_){ }set(e);});
+  cvB.addEventListener('pointermove',e=>{if(down)set(e);});
+  const up=()=>{down=false;};cvB.addEventListener('pointerup',up);cvB.addEventListener('pointercancel',up);})();
+
+const redraw=()=>{dirty=true;};
+(function(){const sw=$('swLight'),root=document.documentElement,mq=matchMedia('(prefers-color-scheme:dark)');
+  const isLight=()=>root.dataset.theme?root.dataset.theme==='light':!mq.matches;
+  let saved=null;try{saved=localStorage.getItem('ebm-theme');}catch(_){ }
+  if(saved==='light'||saved==='dark')root.dataset.theme=saved;
+  sw.checked=isLight();
+  sw.addEventListener('change',()=>{const t=sw.checked?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('ebm-theme',t);}catch(_){ }});
+  mq.addEventListener('change',()=>{sw.checked=isLight();});
+  new MutationObserver(()=>{sw.checked=isLight();}).observe(root,{attributes:true,attributeFilter:['data-theme']});})();
+window.addEventListener('resize',redraw);
+if(window.ResizeObserver)new ResizeObserver(redraw).observe(cvB);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',redraw);
+new MutationObserver(redraw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(redraw);
+sP.value=Math.round(posOfT(st.T)*1000);
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daisyworld homeostasis</title>
+<meta name="claude:search" content="Interactive explainer for the Daisyworld model of Watson and Lovelock, the Gaia parable. Move the solar luminosity and watch black and white daisies spread over a planet, the growth-rate curve with each species' local temperature, and the steady-state diagrams of daisy area and planetary temperature against luminosity. Shows temperature regulation, homeostasis, collapse and hysteresis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: left column shows the planet and the growth curve (the mechanism); right column shows the steady states against luminosity (the outcome) and the controls. */
+:root{--bg:#f3f5f8;--panel:#ffffff;--ink:#16212e;--muted:#5d6b7b;--line:#d5dbe3;--grid:#e6eaf0;
+--bkin:#14181d;--bkout:#14181d;--whin:#ffffff;--whout:#5d6b7b;--temp:#d6336c;--bare:#c98a00;--state:#f2a900;--ok:#2b8a3e;--accent:#1b62c4;
+--display:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10161d;--panel:#18212b;--ink:#e6ecf2;--muted:#94a3b3;--line:#2c3947;--grid:#222d39;--bkin:#06080b;--bkout:#aab4bf;--whin:#ffffff;--whout:#ffffff;--temp:#ff7aa5;--bare:#ffc832;--state:#ffc832;--ok:#69db7c;--accent:#74b0ff}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10161d;--panel:#18212b;--ink:#e6ecf2;--muted:#94a3b3;--line:#2c3947;--grid:#222d39;--bkin:#06080b;--bkout:#aab4bf;--whin:#ffffff;--whout:#ffffff;--temp:#ff7aa5;--bare:#ffc832;--state:#ffc832;--ok:#69db7c;--accent:#74b0ff}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--display);padding:20px 16px 40px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2{margin:0;text-wrap:balance}
+sub,sup{font-size:.72em;line-height:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+canvas{display:block;width:100%;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:flex-end;justify-content:space-between}
+h1{font-size:24px;font-weight:600;letter-spacing:-.01em}
+.lede{margin:4px 0 0;color:var(--muted);max-width:62ch}
+.eq{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;white-space:nowrap;overflow-x:auto;max-width:100%}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:100%}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;cursor:pointer;user-select:none}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw .track{width:34px;height:20px;border-radius:99px;background:var(--line);border:1px solid var(--muted);position:relative;transition:background .15s}
+.sw .track::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.sw input:checked+.track{background:var(--accent);border-color:var(--accent)}
+.sw input:checked+.track::after{transform:translateX(14px);background:var(--panel)}
+.sw input:focus-visible+.track{outline:2px solid var(--state);outline-offset:2px}
+</style>
+<header>
+  <div>
+    <h1>Daisyworld homeostasis</h1>
+    <p class="lede">The Watson and Lovelock model from the lecture. Change the solar luminosity and watch black and white daisies spread or die back, and how their albedo holds the planet's temperature nearly constant.</p>
+  </div>
+  <div class="side">
+    <label class="sw" for="swLight"><input type="checkbox" id="swLight" role="switch"><span class="track" aria-hidden="true"></span>Light background</label>
+    <div class="eq">dc<sub>b,w</sub>/dt = c<sub>b,w</sub> [ g(T<sub>b,w</sub>)(1 − c<sub>b</sub> − c<sub>w</sub>) − μ ]</div>
+  </div>
+</header>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .v{font-family:var(--mono);font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:12px;color:var(--muted);font-weight:400}
+#chip{display:inline-block;font-size:13px;font-weight:500;padding:2px 9px;border-radius:99px;border:1.5px solid currentColor;margin-top:3px}
+</style>
+<section class="tiles">
+  <div class="tile"><div class="k">Solar luminosity L</div><div class="v"><span id="rL"></span> <small>× today</small></div></div>
+  <div class="tile"><div class="k">Planet temperature T<sub>e</sub></div><div class="v"><span id="rT"></span> <small>°C</small></div></div>
+  <div class="tile"><div class="k">Same planet without daisies</div><div class="v"><span id="rT0"></span> <small>°C</small></div></div>
+  <div class="tile"><div class="k">Planetary albedo A</div><div class="v"><span id="rA"></span></div></div>
+  <div class="tile"><div class="k">State</div><div id="chip"></div></div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:16px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+h2{font-size:15px;font-weight:600}
+.cap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:22px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:5px}
+.legend i.dash{border-top-style:dashed}
+.legend i.b{height:5px;border:1px solid var(--bkout);background:var(--bkin)}
+.legend i.w{height:5px;border:1px solid var(--whout);background:var(--whin)}
+.hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.planet{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+#cvP{width:200px;height:200px;flex:none}
+.loc{flex:1 1 200px;border-collapse:collapse;font-size:13px;min-width:200px;white-space:nowrap}
+.loc th{font-weight:500;font-size:12px;color:var(--muted);text-align:right;padding:2px 0 6px 10px}
+.loc th:first-child{text-align:left;padding-left:0}
+.loc td{padding:6px 0 6px 10px;border-top:1px solid var(--grid);text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.loc td:first-child{text-align:left;padding-left:0;font-family:var(--display)}
+.sq{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:-1px;border:1px solid var(--muted)}
+#cvG{height:240px}#cvA{height:190px}#cvT{height:230px}
+#cvA,#cvT{cursor:ew-resize}
+</style>
+<div class="grid">
+  <div class="col">
+    <section class="panel">
+      <div class="cap"><h2>The planet</h2></div>
+      <div class="planet">
+        <canvas id="cvP" role="img" aria-label="The planet, with patches of black daisies, white daisies and bare ground in proportion to their area."></canvas>
+        <table class="loc">
+          <thead><tr><th>Surface</th><th>Area</th><th>Local T</th><th>g</th></tr></thead>
+          <tbody>
+            <tr><td><span class="sq" style="background:#17191c"></span>Black daisies</td><td id="aB"></td><td id="tB"></td><td id="gB"></td></tr>
+            <tr><td><span class="sq" style="background:#f7f7f2"></span>White daisies</td><td id="aW"></td><td id="tW"></td><td id="gW"></td></tr>
+            <tr><td><span class="sq" style="background:#b9966a"></span>Bare ground</td><td id="aG"></td><td id="tG"></td><td>–</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">Black daisies (albedo 0.25) are warmer than the planet average, white daisies (0.75) are cooler: T<sub>b,w</sub> = T<sub>e</sub> + q (A − A<sub>b,w</sub>).</p>
+    </section>
+    <section class="panel">
+      <div class="cap"><h2>Growth rate against local temperature</h2>
+        <div class="legend"><span><i style="border-color:var(--ok)"></i>g(T)</span><span><i class="dash" style="border-color:var(--muted)"></i>Break-even growth</span></div></div>
+      <canvas id="cvG" role="img" aria-label="Parabolic growth rate against local temperature, with the local temperatures of black daisies, white daisies and the planet marked."></canvas>
+      <p class="hint" id="gNote"></p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="panel">
+      <div class="cap"><h2>Steady states against luminosity</h2>
+        <div class="legend"><span><i class="b"></i>Black area</span><span><i class="w"></i>White area</span><span><i style="border-color:var(--temp)"></i>Planet T</span><span><i style="border-color:var(--bare)"></i>Bare ground only</span></div></div>
+      <canvas id="cvA" role="img" aria-label="Area covered by black and white daisies against solar luminosity."></canvas>
+      <canvas id="cvT" role="img" aria-label="Planet temperature against solar luminosity, with and without daisies."></canvas>
+      <p class="hint">Solid curves: luminosity slowly increasing. Dashed: slowly decreasing. Where they differ, the outcome depends on the planet's history. Drag in the plots to set the luminosity.</p>
+    </section>
+
+<style>
+.ctl{display:flex;flex-direction:column;gap:14px}
+.row label.h{display:flex;justify-content:space-between;gap:10px;font-weight:500;font-size:14px}
+.row output{font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin:6px 0 0;accent-color:var(--accent)}
+.row .sub{font-size:12.5px;color:var(--muted);margin:2px 0 0}
+.btns{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+button{font:500 13.5px var(--display);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--state);outline-offset:2px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500;cursor:pointer}
+.chk input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+</style>
+    <section class="panel ctl">
+      <div class="row">
+        <label class="h" for="sL">Solar luminosity L <output id="oL" for="sL"></output></label>
+        <input type="range" id="sL" min="0.5" max="1.8" step="0.002" value="1">
+        <p class="sub">The luminosity moves towards the slider at a limited rate, so the daisies have time to adapt. Their areas grow or shrink following the logistic equations.</p>
+      </div>
+      <div class="btns">
+        <label class="chk" for="cB"><input type="checkbox" id="cB" checked>Black daisies</label>
+        <label class="chk" for="cW"><input type="checkbox" id="cW" checked>White daisies</label>
+      </div>
+      <div class="btns">
+        <button id="bSw" type="button" class="primary">Sweep luminosity up and down</button>
+        <button id="bKill" type="button">Remove 90% of the daisies</button>
+        <button id="bRs" type="button">Back to L = 1</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<style>
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 28px;font-size:14px}
+.notes p{margin:0;max-width:65ch}
+.notes b{font-weight:600}
+.params{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin:12px 0 0}
+</style>
+<section class="panel">
+  <div class="notes">
+    <p><b>The feedback.</b> A faint sun favours black daisies, because their patches are warmer than the planet. As they spread, the planet darkens and warms. A bright sun favours white daisies, which brighten and cool it.</p>
+    <p><b>Homeostasis.</b> Between about L = 0.75 and 1.55 the planet stays near 20 to 25 °C while the bare planet would go from about 5 to 60 °C. The temperature even falls slightly as the sun brightens.</p>
+    <p><b>Limits and history.</b> Outside that range no daisy can grow and regulation collapses abruptly. Run the sweep: on the way back the daisies return at a different luminosity than where they died.</p>
+  </div>
+  <p class="params">Values from the lecture: A<sub>b</sub> = 0.25, A<sub>w</sub> = 0.75, A<sub>g</sub> = 0.5, q = 20, μ = 0.3, g = 1 − 0.003265 (T − 295.5)², σ = 5.67e-8. Assumed here: absorbed flux S<sub>o</sub>/4 = 917 W/m² at L = 1 (the Watson and Lovelock value), and a 1% seed of each species that never dies. Time is accelerated.</p>
+</section>
+
+</div>
+<script>
+(function(){
+"use strict";
+// ---------- model ----------
+const SIG=5.67e-8,FLUX=917,AB=.25,AW=.75,AG=.5,Q=20,MU=.3,KG=.003265,TOPT=295.5,SEED=.01,K0=273.15;
+const LMIN=.5,LMAX=1.8;
+const grow=T=>Math.max(0,1-KG*(T-TOPT)*(T-TOPT));
+const bareT=L=>Math.pow(FLUX*L*(1-AG)/SIG,.25);
+function diag(L,cb,cw){const A=cw*AW+cb*AB+(1-cw-cb)*AG,Te=Math.pow(FLUX*L*(1-A)/SIG,.25);
+  const Tb=Te+Q*(A-AB),Tw=Te+Q*(A-AW),Tg=Te+Q*(A-AG);return {A:A,Te:Te,Tb:Tb,Tw:Tw,Tg:Tg,gb:grow(Tb),gw:grow(Tw),x:1-cb-cw};}
+function step(s,L,dt,cfg){const d=diag(L,s.cb,s.cw);
+  const nb=cfg.b?Math.max(SEED,s.cb+dt*s.cb*(d.gb*d.x-MU)):0,nw=cfg.w?Math.max(SEED,s.cw+dt*s.cw*(d.gw*d.x-MU)):0;
+  const ch=Math.abs(nb-s.cb)+Math.abs(nw-s.cw);s.cb=nb;s.cw=nw;return ch;}
+function relax(s,L,cfg){for(let i=0;i<8000;i++){if(step(s,L,.2,cfg)<1e-8)break;}}
+function branches(cfg){const up=[],dn=[],n=260;let s={cb:cfg.b?SEED:0,cw:cfg.w?SEED:0};
+  for(let i=0;i<=n;i++){const L=LMIN+(LMAX-LMIN)*i/n;relax(s,L,cfg);up.push({L:L,cb:s.cb,cw:s.cw,T:diag(L,s.cb,s.cw).Te});}
+  for(let i=n;i>=0;i--){const L=LMIN+(LMAX-LMIN)*i/n;relax(s,L,cfg);dn.push({L:L,cb:s.cb,cw:s.cw,T:diag(L,s.cb,s.cw).Te});}
+  return {up:up,dn:dn};}
+
+// ---------- state ----------
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const SPEED=20; // model time units per second
+const st={L:1,Lt:1,cb:SEED,cw:SEED,cfg:{b:true,w:true},sweep:null,trail:[]};
+let br=branches(st.cfg);relax(st,st.L,st.cfg);
+let dirty=true;
+const $=id=>document.getElementById(id);
+const cvP=$('cvP'),cvG=$('cvG'),cvA=$('cvA'),cvT=$('cvT'),sL=$('sL');
+let C={};
+function readColors(){const cs=getComputedStyle(document.documentElement);
+  ['bg','panel','ink','muted','line','grid','bkin','bkout','whin','whout','temp','bare','state','ok','accent'].forEach(k=>C[k]=cs.getPropertyValue('--'+k).trim());
+  C.font=cs.getPropertyValue('--display').trim();}
+function prep(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);g.lineJoin='round';g.lineCap='round';return {g:g,w:r.width,h:r.height};}
+function txt(g,s,x,y,col,al,size,wt){g.font=(wt||400)+' '+(size||11.5)+'px '+C.font;g.fillStyle=col;g.textAlign=al||'left';g.fillText(s,x,y);}
+function dot(g,x,y,r,fill,stroke,lw){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=fill;g.fill();if(stroke){g.lineWidth=lw||1.5;g.strokeStyle=stroke;g.stroke();}}
+const fC=T=>(T-K0).toFixed(1).replace('-','−');
+
+// ---------- planet ----------
+const cells=(function(){ // fixed cells with a smooth random rank: low ranks turn black first, high ranks white first
+  let seed=7;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  const waves=[];for(let i=0;i<7;i++)waves.push([rnd()*6.28,(rnd()-.5)*9,(rnd()-.5)*9,.5+rnd()]);
+  const pts=[],sp=.072;let row=0;
+  for(let y=-1;y<=1;y+=sp*.87,row++)for(let x=-1+(row%2)*sp/2;x<=1;x+=sp){
+    const px=x+(rnd()-.5)*sp*.35,py=y+(rnd()-.5)*sp*.35;if(px*px+py*py>.93)continue;
+    let v=0;waves.forEach(w=>{v+=w[3]*Math.sin(w[0]+w[1]*px+w[2]*py);});pts.push({x:px,y:py,v:v+(rnd()-.5)*.5});}
+  const ord=pts.map((p,i)=>i).sort((a,b)=>pts[a].v-pts[b].v);ord.forEach((i,k)=>{pts[i].u=(k+.5)/pts.length;});
+  return {pts:pts,sp:sp};})();
+function drawP(){const o=prep(cvP),g=o.g,R=Math.min(o.w,o.h)/2-3,cx=o.w/2,cy=o.h/2;
+  g.beginPath();g.arc(cx,cy,R,0,7);g.fillStyle='#b9966a';g.fill();
+  const r=cells.sp*R*.47;
+  cells.pts.forEach(p=>{let col=null;if(p.u<st.cb)col='#17191c';else if(p.u>1-st.cw)col='#f7f7f2';if(!col)return;
+    g.beginPath();g.arc(cx+p.x*R,cy+p.y*R,r,0,7);g.fillStyle=col;g.fill();});
+  const sh=g.createRadialGradient(cx-R*.35,cy-R*.4,R*.1,cx,cy,R);sh.addColorStop(0,'rgba(255,255,255,.16)');sh.addColorStop(.6,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,0,.34)');
+  g.beginPath();g.arc(cx,cy,R,0,7);g.fillStyle=sh;g.fill();g.lineWidth=1;g.strokeStyle=C.line;g.stroke();}
+
+// ---------- growth curve ----------
+const GM={l:46,r:14,t:12,b:34},GT0=-10,GT1=70;
+function drawG(d){const o=prep(cvG),g=o.g,w=o.w,h=o.h;
+  const X=T=>GM.l+(Math.max(GT0,Math.min(GT1,T-K0))-GT0)/(GT1-GT0)*(w-GM.l-GM.r),Y=v=>h-GM.b-v/1.08*(h-GM.t-GM.b);
+  g.lineWidth=1;
+  for(let T=0;T<=60;T+=10){const x=X(T+K0);g.strokeStyle=C.grid;g.beginPath();g.moveTo(x,GM.t);g.lineTo(x,h-GM.b);g.stroke();txt(g,T,x,h-GM.b+14,C.muted,'center');}
+  for(let v=.2;v<=1.001;v+=.2){g.strokeStyle=C.grid;g.beginPath();g.moveTo(GM.l,Y(v));g.lineTo(w-GM.r,Y(v));g.stroke();txt(g,v.toFixed(1),GM.l-6,Y(v)+4,C.muted,'right');}
+  g.strokeStyle=C.ink;g.lineWidth=1.2;g.beginPath();g.moveTo(GM.l,GM.t);g.lineTo(GM.l,h-GM.b);g.lineTo(w-GM.r,h-GM.b);g.stroke();
+  txt(g,'Local temperature (°C)',w-GM.r,h-5,C.muted,'right');
+  g.save();g.translate(12,GM.t+(h-GM.t-GM.b)/2);g.rotate(-Math.PI/2);txt(g,'Growth rate g',0,0,C.muted,'center');g.restore();
+  g.strokeStyle=C.ok;g.lineWidth=2.4;g.beginPath();for(let i=0;i<=240;i++){const T=K0+GT0+(GT1-GT0)*i/240;g.lineTo(X(T),Y(grow(T)));}g.stroke();
+  const need=MU/Math.max(1e-6,d.x);
+  if(need<=1.05){g.setLineDash([6,5]);g.strokeStyle=C.muted;g.lineWidth=1.3;g.beginPath();g.moveTo(GM.l,Y(need));g.lineTo(w-GM.r,Y(need));g.stroke();g.setLineDash([]);
+    txt(g,'g = μ / bare fraction = '+need.toFixed(2),w-GM.r-4,Y(need)-5,C.muted,'right',11);}
+  // planet temperature
+  const xe=X(d.Te);g.strokeStyle=C.state;g.lineWidth=2;g.beginPath();g.moveTo(xe,h-GM.b);g.lineTo(xe,GM.t+14);g.stroke();txt(g,'planet',xe,GM.t+10,C.ink,'center',11,500);
+  if(st.cfg.b){const x=X(d.Tb),y=Y(d.gb);dot(g,x,y,7,C.bkin,C.bkout,1.5);txt(g,'black',x+10,y-8,C.ink,'left',11.5,500);}
+  if(st.cfg.w){const x=X(d.Tw),y=Y(d.gw);dot(g,x,y,7,C.whin,C.whout,1.5);txt(g,'white',x-10,y-8,C.ink,'right',11.5,500);}
+  let note;const alive=(st.cb>.03)+(st.cw>.03);
+  if(need>1)note='Almost no bare ground is left, so no growth rate can sustain more daisies.';
+  else if(!alive)note='Neither species reaches the break-even line at its local temperature, so only the seeds remain.';
+  else note='A species spreads while its dot is above the dashed break-even line and shrinks below it. At steady state the surviving species sit on the line.';
+  $('gNote').textContent=note;}
+
+// ---------- steady-state diagrams ----------
+const M={l:46,r:14,t:12,b:30};
+const xL=(L,w)=>M.l+(L-LMIN)/(LMAX-LMIN)*(w-M.l-M.r),Lx=(x,w)=>LMIN+(x-M.l)/(w-M.l-M.r)*(LMAX-LMIN);
+function frameL(g,w,h,ylab,last){g.lineWidth=1;
+  for(let i=0;i<=13;i++){const L=.5+i*.1,x=xL(L,w);g.strokeStyle=C.grid;g.beginPath();g.moveTo(x,M.t);g.lineTo(x,h-M.b);g.stroke();if(i%2===0||w>420)txt(g,L.toFixed(1),x,h-M.b+14,C.muted,'center');}
+  g.strokeStyle=C.ink;g.lineWidth=1.2;g.beginPath();g.moveTo(M.l,M.t);g.lineTo(M.l,h-M.b);g.lineTo(w-M.r,h-M.b);g.stroke();
+  if(last)txt(g,'Solar luminosity L',w-M.r,h-3,C.muted,'right');
+  g.save();g.translate(12,M.t+(h-M.t-M.b)/2);g.rotate(-Math.PI/2);txt(g,ylab,0,0,C.muted,'center');g.restore();}
+function line2(g,pts,inner,outer,dash,alpha){g.globalAlpha=alpha||1;g.setLineDash(dash||[]);
+  if(outer&&outer!==inner){g.strokeStyle=outer;g.lineWidth=4.4;g.beginPath();pts.forEach(p=>g.lineTo(p[0],p[1]));g.stroke();}
+  g.strokeStyle=inner;g.lineWidth=2.4;g.beginPath();pts.forEach(p=>g.lineTo(p[0],p[1]));g.stroke();g.setLineDash([]);g.globalAlpha=1;}
+function drawA(){const o=prep(cvA),g=o.g,w=o.w,h=o.h,Y=v=>h-M.b-v/.8*(h-M.t-M.b);
+  frameL(g,w,h,'Area (%)',false);
+  for(let v=.2;v<=.801;v+=.2){g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.moveTo(M.l,Y(v));g.lineTo(w-M.r,Y(v));g.stroke();txt(g,Math.round(v*100),M.l-6,Y(v)+4,C.muted,'right');}
+  const P=(a,k)=>a.map(p=>[xL(p.L,w),Y(p[k])]);
+  if(st.cfg.b){line2(g,P(br.dn,'cb'),C.bkout,null,[5,5],.75);line2(g,P(br.up,'cb'),C.bkin,C.bkout);}
+  if(st.cfg.w){line2(g,P(br.dn,'cw'),C.whout,null,[5,5],.75);line2(g,P(br.up,'cw'),C.whin,C.whout);}
+  if(st.trail.length>1){g.strokeStyle=C.state;g.globalAlpha=.75;g.lineWidth=2;['cb','cw'].forEach(k=>{g.beginPath();st.trail.forEach(p=>g.lineTo(xL(p.L,w),Y(p[k])));g.stroke();});g.globalAlpha=1;}
+  const x=xL(st.L,w);g.strokeStyle=C.ink;g.globalAlpha=.5;g.lineWidth=1;g.beginPath();g.moveTo(x,M.t);g.lineTo(x,h-M.b);g.stroke();g.globalAlpha=1;
+  if(st.cfg.b)dot(g,x,Y(st.cb),6,C.bkin,C.state,2);if(st.cfg.w)dot(g,x,Y(st.cw),6,C.whin,C.state,2);}
+function drawT(){const o=prep(cvT),g=o.g,w=o.w,h=o.h,T0=-25,T1=80,Y=T=>h-M.b-(T-K0-T0)/(T1-T0)*(h-M.t-M.b);
+  // band of local temperatures where daisies can grow
+  g.fillStyle=C.ok;g.globalAlpha=.09;g.fillRect(M.l,Y(K0+40),w-M.l-M.r,Y(K0+5)-Y(K0+40));g.globalAlpha=1;
+  frameL(g,w,h,'Temperature (°C)',true);
+  for(let T=-20;T<=80;T+=20){g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.moveTo(M.l,Y(T+K0));g.lineTo(w-M.r,Y(T+K0));g.stroke();txt(g,String(T).replace('-','−'),M.l-6,Y(T+K0)+4,C.muted,'right');}
+  txt(g,'daisies can grow at 5 to 40 °C',w-M.r-6,Y(K0+5)-6,C.ok,'right',11);
+  const bare=[];for(let i=0;i<=100;i++){const L=LMIN+(LMAX-LMIN)*i/100;bare.push([xL(L,w),Y(bareT(L))]);}
+  line2(g,bare,C.bare);
+  const P=a=>a.map(p=>[xL(p.L,w),Y(p.T)]);
+  line2(g,P(br.dn),C.temp,null,[5,5],.75);line2(g,P(br.up),C.temp);
+  if(st.trail.length>1){g.strokeStyle=C.state;g.globalAlpha=.75;g.lineWidth=2;g.beginPath();st.trail.forEach(p=>g.lineTo(xL(p.L,w),Y(p.T)));g.stroke();g.globalAlpha=1;}
+  const x=xL(st.L,w),d=diag(st.L,st.cb,st.cw);g.strokeStyle=C.ink;g.globalAlpha=.5;g.lineWidth=1;g.beginPath();g.moveTo(x,M.t);g.lineTo(x,h-M.b);g.stroke();g.globalAlpha=1;
+  dot(g,x,Y(bareT(st.L)),4,C.bare,null);dot(g,x,Y(d.Te),7,C.state,C.ink,1.5);}
+
+// ---------- readouts ----------
+function readouts(d){const pc=v=>(v*100).toFixed(1)+' %';
+  $('rL').textContent=st.L.toFixed(3);$('oL').textContent=st.Lt.toFixed(3);$('rT').textContent=fC(d.Te);$('rT0').textContent=fC(bareT(st.L));$('rA').textContent=d.A.toFixed(3);
+  $('aB').textContent=st.cfg.b?pc(st.cb):'off';$('aW').textContent=st.cfg.w?pc(st.cw):'off';$('aG').textContent=pc(d.x);
+  $('tB').textContent=fC(d.Tb)+' °C';$('tW').textContent=fC(d.Tw)+' °C';$('tG').textContent=fC(d.Tg)+' °C';
+  $('gB').textContent=d.gb.toFixed(2);$('gW').textContent=d.gw.toFixed(2);
+  const chip=$('chip');let t,c;
+  if(st.cb<=.03&&st.cw<=.03){t=d.Te<TOPT?'Too cold, bare planet':'Too hot, bare planet';c=C.bare;}
+  else if(st.cb>3*st.cw){t='Black daisies warm it';c=C.ok;}
+  else if(st.cw>3*st.cb){t='White daisies cool it';c=C.ok;}
+  else{t='Regulated by both';c=C.ok;}
+  chip.textContent=t;chip.style.color=c;}
+function draw(){readColors();const d=diag(st.L,st.cb,st.cw);drawP();drawG(d);drawA();drawT();readouts(d);}
+
+// ---------- time stepping ----------
+const SW=[LMIN,LMAX,1];let last=performance.now();
+function tick(now){const dt=Math.min(.05,(now-last)/1000);last=now;const b0=st.cb,w0=st.cw,L0=st.L;
+  if(st.sweep!==null){const tgt=SW[st.sweep],stp=.055*dt;
+    if(Math.abs(tgt-st.L)<=stp){st.L=tgt;st.sweep++;if(st.sweep>=SW.length)stopSweep();}else st.L+=Math.sign(tgt-st.L)*stp;sL.value=st.L;st.Lt=st.L;}
+  else if(st.L!==st.Lt){const stp=.3*dt;st.L=Math.abs(st.Lt-st.L)<=stp?st.Lt:st.L+Math.sign(st.Lt-st.L)*stp;}
+  if(reduce)relax(st,st.L,st.cfg);else for(let i=0;i<5;i++)step(st,st.L,dt*SPEED/5,st.cfg);
+  if(Math.abs(st.cb-b0)+Math.abs(st.cw-w0)>1e-5||st.L!==L0){dirty=true;
+    const p=st.trail[st.trail.length-1],T=diag(st.L,st.cb,st.cw).Te;
+    if(!p||Math.abs(p.L-st.L)>.003||Math.abs(p.cb-st.cb)+Math.abs(p.cw-st.cw)>.004){st.trail.push({L:st.L,cb:st.cb,cw:st.cw,T:T});if(st.trail.length>1800)st.trail.shift();}}
+  if(dirty){dirty=false;draw();}
+  requestAnimationFrame(tick);}
+
+// ---------- controls ----------
+function stopSweep(){st.sweep=null;$('bSw').textContent='Sweep luminosity up and down';}
+function setCfg(){st.cfg={b:$('cB').checked,w:$('cW').checked};st.cb=st.cfg.b?Math.max(SEED,st.cb):0;st.cw=st.cfg.w?Math.max(SEED,st.cw):0;br=branches(st.cfg);st.trail=[];dirty=true;}
+sL.addEventListener('input',()=>{stopSweep();st.Lt=+sL.value;$('oL').textContent=st.Lt.toFixed(3);});
+$('cB').addEventListener('change',setCfg);$('cW').addEventListener('change',setCfg);
+$('bSw').addEventListener('click',()=>{if(st.sweep!==null){stopSweep();return;}st.trail=[];st.sweep=0;$('bSw').textContent='Stop sweep';});
+$('bKill').addEventListener('click',()=>{st.cb=st.cfg.b?Math.max(SEED,st.cb*.1):0;st.cw=st.cfg.w?Math.max(SEED,st.cw*.1):0;st.trail=[];dirty=true;});
+$('bRs').addEventListener('click',()=>{stopSweep();st.L=1;st.Lt=1;sL.value=1;st.cb=st.cfg.b?SEED:0;st.cw=st.cfg.w?SEED:0;relax(st,1,st.cfg);st.trail=[];dirty=true;});
+[cvA,cvT].forEach(cv=>{let down=false;
+  const set=e=>{const r=cv.getBoundingClientRect();stopSweep();st.Lt=Math.max(LMIN,Math.min(LMAX,Lx(e.clientX-r.left,r.width)));sL.value=st.Lt;$('oL').textContent=st.Lt.toFixed(3);};
+  cv.addEventListener('pointerdown',e=>{down=true;try{cv.setPointerCapture(e.pointerId);}catch(_){ }set(e);});
+  cv.addEventListener('pointermove',e=>{if(down)set(e);});
+  const up=()=>{down=false;};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);});
+
+const redraw=()=>{dirty=true;};
+(function(){const sw=$('swLight'),root=document.documentElement,mq=matchMedia('(prefers-color-scheme:dark)');
+  const isLight=()=>root.dataset.theme?root.dataset.theme==='light':!mq.matches;
+  let saved=null;try{saved=localStorage.getItem('daisy-theme');}catch(_){ }
+  if(saved==='light'||saved==='dark')root.dataset.theme=saved;
+  sw.checked=isLight();
+  sw.addEventListener('change',()=>{const t=sw.checked?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('daisy-theme',t);}catch(_){ }});
+  mq.addEventListener('change',()=>{sw.checked=isLight();redraw();});
+  new MutationObserver(()=>{sw.checked=isLight();redraw();}).observe(root,{attributes:true,attributeFilter:['data-theme']});})();
+window.addEventListener('resize',redraw);
+if(window.ResizeObserver)new ResizeObserver(redraw).observe(cvT);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(redraw);
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

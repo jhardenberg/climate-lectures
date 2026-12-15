@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PlaSim lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="plotly.min.js"></script>
+<style>
+:root {
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --accent: #257de0;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+       background: var(--page); color: var(--ink); }
+header { display: flex; align-items: baseline; gap: 16px; padding: 10px 18px;
+         background: var(--surface); border-bottom: 1px solid var(--grid); }
+header h1 { font-size: 20px; margin: 0; }
+header span { color: var(--ink2); }
+#layout { display: grid; grid-template-columns: 340px 1fr; gap: 14px; padding: 14px;
+          align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px;
+        padding: 12px 14px; }
+.card h2 { font-size: 15px; margin: 0 0 8px; }
+aside { display: flex; flex-direction: column; gap: 14px; }
+label { display: block; font-size: 13px; color: var(--ink2); margin-top: 8px; }
+input[type=text], input[type=number], select {
+  width: 100%; padding: 5px 7px; font: inherit; border: 1px solid var(--axis);
+  border-radius: 5px; background: #fff; color: var(--ink); }
+.row { display: flex; gap: 8px; align-items: end; }
+.row > div { flex: 1; min-width: 0; }
+button { font: inherit; padding: 5px 10px; border: 1px solid var(--axis);
+         border-radius: 5px; background: #fff; color: var(--ink); cursor: pointer; }
+button:hover { background: #f1f1f1; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff;
+                 width: 100%; margin-top: 12px; padding: 8px; font-weight: 600; }
+button.primary:hover { background: #1b64be; }
+button.small { padding: 1px 7px; font-size: 12px; }
+.presets { display: flex; gap: 4px; }
+.presets button { padding: 5px 7px; }
+#formerr { color: var(--critical); font-size: 13px; min-height: 18px; margin-top: 6px; }
+.check { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--ink); }
+.check input { margin: 0; }
+#explist { display: flex; flex-direction: column; gap: 8px; }
+.exp { border: 1px solid var(--grid); border-radius: 6px; padding: 7px 9px; }
+.exp .top { display: flex; align-items: center; gap: 7px; }
+.exp .swatch { width: 14px; height: 14px; border-radius: 3px; border: 2px solid var(--axis);
+               flex: none; }
+.exp .name { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis;
+             white-space: nowrap; }
+.exp .par { font-size: 12px; color: var(--ink2); margin: 3px 0; }
+.exp .st { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.exp .acts { margin-left: auto; display: flex; gap: 4px; }
+.bar { height: 5px; background: var(--grid); border-radius: 3px; margin-top: 5px; overflow: hidden; }
+.bar div { height: 100%; background: var(--accent); transition: width 1s linear; }
+main { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.plot { height: 380px; }
+.phead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.phead h2 { margin: 0; flex: 1; }
+.phead select { width: auto; }
+.note { font-size: 12px; color: var(--ink2); }
+table.greg { border-collapse: collapse; font-size: 13px; margin-top: 4px; width: 100%; }
+table.greg th, table.greg td { text-align: right; padding: 2px 8px; border-bottom: 1px solid var(--grid); }
+table.greg th { color: var(--ink2); font-weight: 500; }
+table.greg td:first-child, table.greg th:first-child { text-align: left; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+@media (max-width: 1250px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>PlaSim lab</h1>
+  <span>Planet Simulator, T21 (5.6°), 10 levels, 50 m mixed-layer ocean with sea ice</span>
+  <span style="margin-left:auto">Reference experiment
+    <select id="ref" style="width:auto"></select></span>
+</header>
+<div id="layout">
+<aside>
+  <div class="card">
+    <h2>New experiment</h2>
+    <form id="form">
+      <div class="row">
+        <div style="flex:2"><label for="f_name">Name</label><input id="f_name" type="text" required maxlength="40" placeholder="e.g. 4xCO2"></div>
+        <div><label for="f_years">Years</label><input id="f_years" type="number" min="1" max="100" value="10"></div>
+      </div>
+      <div class="row">
+        <div><label for="f_co2">CO₂ (ppm)</label><input id="f_co2" type="number" step="any"></div>
+        <div class="presets" style="flex:none">
+          <button type="button" data-x="1">1×</button><button type="button" data-x="2">2×</button><button type="button" data-x="4">4×</button>
+        </div>
+      </div>
+      <div class="row">
+        <div><label for="f_gsol0">Solar constant (W/m²)</label><input id="f_gsol0" type="number" step="any"></div>
+      </div>
+      <div class="row">
+        <div><label for="f_obliq">Obliquity (°)</label><input id="f_obliq" type="number" step="any"></div>
+        <div><label for="f_eccen">Eccentricity</label><input id="f_eccen" type="number" step="any"></div>
+      </div>
+      <label for="f_parent">Start from</label>
+      <select id="f_parent"></select>
+      <div id="cold" hidden>
+        <div class="row">
+          <div><label for="f_tinit">Initial surface temperature (K)</label><input id="f_tinit" type="number" step="any" placeholder="default (about 288)"></div>
+        </div>
+        <label class="check"><input id="f_ice" type="checkbox"> Ocean starts fully ice-covered</label>
+      </div>
+      <button class="primary" type="submit">Run</button>
+      <div id="formerr"></div>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Experiments</h2>
+    <div class="note" style="margin-bottom:8px">Tick an experiment to plot it (up to 8).</div>
+    <div id="explist"></div>
+  </div>
+</aside>
+<main>
+  <div class="card">
+    <div class="phead"><h2>Global mean time series</h2>
+      <label class="check" style="margin:0"><input id="monthly" type="checkbox" checked> monthly</label>
+      <select id="tsvar"></select></div>
+    <div id="p_ts" class="plot"></div>
+    <div class="note">Thick line: annual means. Thin line: monthly means, updated while the model runs.</div>
+  </div>
+  <div class="card">
+    <div class="phead"><h2>Gregory plot</h2></div>
+    <div id="p_greg" class="plot" style="height:310px"></div>
+    <div id="gregtab"></div>
+    <div class="note" id="gregnote"></div>
+  </div>
+  <div class="card">
+    <div class="phead"><h2 id="maptitle">Map</h2>
+      <select id="mapexp"></select><select id="mapvar"></select></div>
+    <div id="p_map" class="plot"></div>
+    <div class="note" id="mapnote"></div>
+  </div>
+  <div class="card">
+    <div class="phead"><h2 id="zontitle">Zonal mean</h2></div>
+    <div id="p_zon" class="plot"></div>
+    <div class="note">Same variable and averaging period as the map, for every ticked experiment.</div>
+  </div>
+</main>
+</div>
+<script>
+"use strict";
+const SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+const INK = "#191919", INK2 = "#666666", GRID = "#e7e7e7", AXIS = "#c2c2c2";
+const EARTH = 510.07;   // million km2
+const VARS = {
+  tas: {label: "2 m temperature", unit: "°C", f: r => r.tas - 273.15},
+  toa: {label: "Net radiation at top of atmosphere", unit: "W/m²", f: r => r.rst + r.rlut},
+  asr: {label: "Absorbed solar radiation", unit: "W/m²", f: r => r.rst},
+  olr: {label: "Outgoing longwave radiation", unit: "W/m²", f: r => -r.rlut},
+  sic: {label: "Sea-ice area", unit: "million km²", f: r => r.sic * EARTH},
+  pr:  {label: "Precipitation", unit: "mm/day", f: r => (r.prl + r.prc) * 86400e3},
+  clt: {label: "Cloud cover", unit: "%", f: r => r.clt * 100},
+  prw: {label: "Precipitable water", unit: "kg/m²", f: r => r.prw},
+  ts:  {label: "Surface temperature", unit: "°C", f: r => r.ts - 273.15},
+};
+const MAPVARS = {
+  tas: {label: "2 m temperature", unit: "K", abs: v => v - 273.15, absunit: "°C"},
+  sic: {label: "Sea-ice cover", unit: "fraction"},
+  pr:  {label: "Precipitation", unit: "mm/day"},
+  toa: {label: "Net radiation at top", unit: "W/m²"},
+  olr: {label: "Outgoing longwave", unit: "W/m²"},
+  clt: {label: "Cloud cover", unit: "fraction"},
+};
+// diverging: blue - neutral grey - orange; sequential: one hue light to dark
+const DIVERGING = [[0, "#0e3d7e"], [0.25, "#519ced"], [0.5, "#efefef"], [0.75, "#f47230"], [1, "#8f3a10"]];
+const SEQUENTIAL = [[0, "#eef5fe"], [0.35, "#84b9f3"], [0.7, "#257de0"], [1, "#0e3d7e"]];
+
+const $ = id => document.getElementById(id);
+let state = {exps: [], defaults: null};
+let slots = JSON.parse(localStorage.getItem("plab_slots") || "{}");   // id -> colour slot
+let seen = new Set(JSON.parse(localStorage.getItem("plab_seen") || "[]"));
+let mapCache = {};
+
+async function api(path, method = "GET", body) {
+  const r = await fetch(path, {method, headers: {"X-Plasimlab": "1", "Content-Type": "application/json"},
+                               body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json().catch(() => ({error: r.statusText}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const saveSlots = () => {
+  localStorage.setItem("plab_slots", JSON.stringify(slots));
+  localStorage.setItem("plab_seen", JSON.stringify([...seen]));
+};
+function show(id, on) {
+  if (!on) { delete slots[id]; saveSlots(); return true; }
+  if (id in slots) return true;
+  const used = new Set(Object.values(slots));
+  const free = SERIES.findIndex((_, i) => !used.has(i));
+  if (free < 0) return false;
+  slots[id] = free; saveSlots(); return true;
+}
+const color = id => SERIES[slots[id]];
+const visible = () => state.exps.filter(d => d.exp.id in slots);
+const byId = id => state.exps.find(d => d.exp.id === id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const fmt = (v, n = 2) => (v == null || !isFinite(v)) ? "–" : v.toFixed(n);
+
+function fillSelect(sel, items, keep) {
+  const old = keep !== undefined ? keep : sel.value;
+  const html = items.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
+  if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; }
+  if (items.some(([v]) => v === old)) sel.value = old;
+}
+
+/* ---------- experiment list ---------- */
+const STATUS = {
+  queued: ["◷", "queued", INK2], running: ["▶", "running", "#257de0"],
+  done: ["✔", "done", "#0aac23"], failed: ["✖", "failed", "#dc3c3d"],
+  cancelled: ["■", "stopped", INK2],
+};
+function params(e) {
+  const d = state.defaults, p = [`CO₂ ${e.co2} ppm`];
+  if (e.gsol0 !== d.gsol0) p.push(`S₀ ${e.gsol0}`);
+  if (e.obliq !== d.obliq) p.push(`obliquity ${e.obliq}°`);
+  if (e.eccen !== d.eccen) p.push(`ecc. ${e.eccen}`);
+  if (e.parent) p.push(`from ${e.parent} yr ${e.parent_year}`);
+  else p.push("cold start" + (e.tinit != null ? ` ${e.tinit} K` : "") + (e.ice ? ", ice-covered" : ""));
+  return p.join(" · ");
+}
+function renderList() {
+  const html = state.exps.slice().reverse().map(d => {
+    const e = d.exp, s = d.status, [icon, word, col] = STATUS[s.state] || STATUS.failed;
+    const active = s.state === "queued" || s.state === "running";
+    const done = d.years.length;
+    let frac = done / e.years;
+    if (d.live) frac += d.live.ndays.reduce((a, b) => a + b, 0) / 365 / e.years;
+    const on = e.id in slots;
+    return `<div class="exp">
+      <div class="top">
+        <input type="checkbox" data-show="${esc(e.id)}" ${on ? "checked" : ""} aria-label="plot ${esc(e.name)}">
+        <span class="swatch" style="${on ? `background:${color(e.id)};border-color:${color(e.id)}` : ""}"></span>
+        <span class="name" title="${esc(e.name)}">${esc(e.name)}</span>
+      </div>
+      <div class="par">${esc(params(e))}</div>
+      <div class="st"><span style="color:${col}">${icon}</span><span>${word}${
+        s.state === "queued" ? "" : ` · year ${Math.min(done + (active ? 1 : 0), e.years)} of ${e.years}`}</span>
+        <span class="acts">
+          ${active ? `<button class="small" data-cancel="${esc(e.id)}">Stop</button>` : ""}
+          ${!active && done ? `<button class="small" data-extend="${esc(e.id)}" title="Run more years">+ years</button>` : ""}
+          ${e.protected ? "" : `<button class="small" data-del="${esc(e.id)}">Delete</button>`}
+        </span></div>
+      ${active ? `<div class="bar"><div style="width:${(100 * frac).toFixed(1)}%"></div></div>` : ""}
+    </div>`;
+  }).join("") || '<div class="note">No experiments yet.</div>';
+  const el = $("explist");
+  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+}
+$("explist").addEventListener("click", async ev => {
+  const t = ev.target;
+  try {
+    if (t.dataset.show) {
+      if (!show(t.dataset.show, t.checked)) { t.checked = false; alert("Up to 8 experiments can be plotted at once."); }
+      render();
+    } else if (t.dataset.cancel) {
+      await api(`/api/experiments/${t.dataset.cancel}/cancel`, "POST"); refresh();
+    } else if (t.dataset.extend) {
+      const n = prompt("How many more years?", "10");
+      if (n) { await api(`/api/experiments/${t.dataset.extend}/extend`, "POST", {years: +n}); refresh(); }
+    } else if (t.dataset.del) {
+      const id = t.dataset.del;
+      if (confirm(`Delete experiment "${id}" and all its output?`)) {
+        await api(`/api/experiments/${id}`, "DELETE"); show(id, false); refresh();
+      }
+    }
+  } catch (e) { alert(e.message); }
+});
+
+/* ---------- series helpers ---------- */
+function annual(d, key) {      // [{x, y}] one per finished year
+  return d.years.map(y => ({x: y.year - 0.5, y: VARS[key].f(y.annual)}));
+}
+function monthly(d, key) {
+  const pts = [];
+  for (const y of d.years.concat(d.live ? [d.live] : []))
+    for (let m = 0; m < 12; m++) {
+      if (!y.ndays[m]) continue;
+      const r = {};
+      for (const k in y.monthly) r[k] = y.monthly[k][m];
+      const v = VARS[key].f(r);
+      if (v != null && isFinite(v)) pts.push({x: y.year - 1 + (m + 0.5) / 12, y: v});
+    }
+  return pts;
+}
+function refMean(key) {        // mean of the last 10 annual values of the reference
+  const d = byId($("ref").value);
+  if (!d || !d.years.length) return null;
+  const a = annual(d, key).slice(-10);
+  return a.reduce((s, p) => s + p.y, 0) / a.length;
+}
+const baseLayout = () => ({
+  margin: {l: 62, r: 16, t: 10, b: 46}, paper_bgcolor: "#fff", plot_bgcolor: "#fff",
+  font: {family: "system-ui, sans-serif", size: 14, color: INK},
+  xaxis: {gridcolor: GRID, linecolor: AXIS, zeroline: false, tickfont: {color: INK2}, title: {font: {color: INK2}}},
+  yaxis: {gridcolor: GRID, linecolor: AXIS, zeroline: false, tickfont: {color: INK2}, title: {font: {color: INK2}}},
+  legend: {orientation: "h", y: 1.12, x: 0, font: {color: INK2}}, hoverlabel: {font: {size: 13}},
+  showlegend: true,
+});
+const CFG = {displaylogo: false, responsive: true, modeBarButtonsToRemove: ["lasso2d", "select2d"]};
+
+/* ---------- time series ---------- */
+function renderTS() {
+  const key = $("tsvar").value, v = VARS[key], traces = [];
+  for (const d of visible()) {
+    const c = color(d.exp.id), a = annual(d, key), m = monthly(d, key);
+    if ($("monthly").checked && m.length)
+      traces.push({x: m.map(p => p.x), y: m.map(p => p.y), mode: "lines", name: d.exp.name,
+                   legendgroup: d.exp.id, showlegend: !a.length, opacity: 0.45,
+                   line: {color: c, width: 1}, hovertemplate: `%{y:.2f} ${v.unit}<extra>${esc(d.exp.name)} (month)</extra>`});
+    if (a.length)
+      traces.push({x: a.map(p => p.x), y: a.map(p => p.y), mode: "lines+markers", name: d.exp.name,
+                   legendgroup: d.exp.id, line: {color: c, width: 2.5}, marker: {size: 8, color: c, line: {color: "#fff", width: 2}},
+                   hovertemplate: `year %{x:.0f}: %{y:.2f} ${v.unit}<extra>${esc(d.exp.name)}</extra>`});
+  }
+  const L = baseLayout();
+  L.xaxis.title.text = "Model year since start of experiment";
+  L.xaxis.rangemode = "tozero"; L.xaxis.dtick = 1; L.xaxis.tick0 = 0;
+  if (Math.max(0, ...visible().map(d => d.exp.years)) > 20) L.xaxis.dtick = 5;
+  L.yaxis.title.text = `${v.label} (${v.unit})`;
+  L.uirevision = key;
+  Plotly.react("p_ts", traces, L, CFG);
+}
+
+/* ---------- Gregory plot ---------- */
+function regress(x, y) {
+  const n = x.length, mx = x.reduce((a, b) => a + b) / n, my = y.reduce((a, b) => a + b) / n;
+  let sxy = 0, sxx = 0;
+  for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; }
+  const slope = sxy / sxx;
+  return {slope, icept: my - slope * mx, sxx};
+}
+function renderGregory() {
+  const refId = $("ref").value, ref = byId(refId), T0 = refMean("tas"), N0 = refMean("toa");
+  const traces = [], rows = [];
+  if (T0 != null) for (const d of visible()) {
+    if (d.exp.id === refId || !d.years.length) continue;
+    const c = color(d.exp.id);
+    const x = annual(d, "tas").map(p => p.y - T0), y = annual(d, "toa").map(p => p.y - N0);
+    traces.push({x, y, mode: "markers", name: d.exp.name, legendgroup: d.exp.id,
+                 marker: {size: 10, color: c, line: {color: "#fff", width: 2}},
+                 text: d.years.map(yy => yy.year),
+                 hovertemplate: "year %{text}: ΔT %{x:.2f} K, ΔN %{y:.2f} W/m²<extra>" + esc(d.exp.name) + "</extra>"});
+    let row = [d.exp, null, null, null, null];
+    const spread = Math.max(...x) - Math.min(...x);
+    if (x.length >= 4 && spread > 1) {
+      const r = regress(x, y), teq = -r.icept / r.slope;
+      if (r.slope < 0 && isFinite(teq)) {
+        const x0 = Math.min(0, ...x), x1 = Math.max(teq, ...x);
+        traces.push({x: [x0, x1], y: [r.icept + r.slope * x0, r.icept + r.slope * x1], mode: "lines",
+                     legendgroup: d.exp.id, showlegend: false, hoverinfo: "skip",
+                     line: {color: c, width: 2, dash: "dash"}});
+        const nd = ref ? Math.log2(d.exp.co2 / ref.exp.co2) : 0;
+        row = [d.exp, r.icept, r.slope, teq, Math.abs(nd) > 0.05 && d.exp.gsol0 === ref.exp.gsol0 ? teq / nd : null];
+      }
+    }
+    rows.push(row);
+  }
+  const L = baseLayout();
+  L.xaxis.title.text = "ΔT, global mean 2 m temperature (K)";
+  L.yaxis.title.text = "ΔN, net radiation at top (W/m²)";
+  L.xaxis.zeroline = L.yaxis.zeroline = true;
+  L.xaxis.zerolinecolor = L.yaxis.zerolinecolor = AXIS;
+  L.uirevision = refId;
+  Plotly.react("p_greg", traces, L, CFG);
+  $("gregtab").innerHTML = rows.length ? `<table class="greg"><tr><th>Experiment</th><th>Forcing F (W/m²)</th>
+    <th>Feedback λ (W/m²/K)</th><th>Equilibrium ΔT (K)</th><th>per CO₂ doubling (K)</th></tr>` +
+    rows.map(([e, f, l, t, s]) => `<tr><td><span class="dot" style="background:${color(e.id)}"></span>${esc(e.name)}</td>
+      <td>${fmt(f)}</td><td>${fmt(l)}</td><td>${fmt(t)}</td><td>${fmt(s)}</td></tr>`).join("") + "</table>" : "";
+  $("gregnote").textContent = T0 == null
+    ? "Needs a reference experiment with finished years."
+    : `Annual means minus the mean of the last ${Math.min(10, ref.years.length)} years of "${ref.exp.name}". ` +
+      "Dashed line: least-squares fit ΔN = F + λ ΔT (needs 4 years and a 1 K range); it meets ΔN = 0 at the equilibrium warming.";
+}
+
+/* ---------- map and zonal mean ---------- */
+async function getMap(id, v, refId) {
+  const d = byId(id), r = refId ? byId(refId) : null;
+  if (!d || !d.years.length || (refId && !r.years.length)) return null;
+  const key = [id, v, refId, d.years.length, r ? r.years.length : 0].join("|");
+  if (!(key in mapCache)) {
+    mapCache[key] = api(`/api/map?exp=${id}&var=${v}` + (refId ? `&ref=${refId}` : "")).catch(() => null);
+  }
+  return mapCache[key];
+}
+let mapSeq = 0;
+async function renderMaps() {
+  const v = $("mapvar").value, mv = MAPVARS[v], refId = $("ref").value, id = $("mapexp").value;
+  const seq = ++mapSeq;
+  const useRef = eid => (eid !== refId ? refId : "");
+  const vis = visible().filter(d => d.years.length);
+  const [m, ...zon] = await Promise.all([id ? getMap(id, v, useRef(id)) : null,
+                                         ...vis.map(d => getMap(d.exp.id, v, useRef(d.exp.id)))]);
+  if (seq !== mapSeq) return;
+  const anom = id && useRef(id);
+  const unit = anom ? mv.unit : (mv.absunit || mv.unit);
+  const conv = f => (!anom && mv.abs) ? f.map(row => row.map(mv.abs)) : f;
+  $("maptitle").textContent = anom ? `Change in ${mv.label.toLowerCase()}` : mv.label;
+  if (m) {
+    // rotate longitudes to -180..180
+    const n = m.lon.length, h = n / 2, rot = row => row.slice(h).concat(row.slice(0, h));
+    const lon = rot(m.lon).map(x => x >= 180 ? x - 360 : x);
+    const z = conv(m.field).map(rot), lsm = m.lsm.map(rot);
+    const amax = Math.max(...z.flat().map(Math.abs)) || 1;
+    const heat = {type: "heatmap", x: lon, y: m.lat, z, zsmooth: false,
+                  colorscale: anom ? DIVERGING : SEQUENTIAL,
+                  colorbar: {title: {text: unit, side: "right"}, thickness: 14, outlinewidth: 0, tickfont: {color: INK2}},
+                  hovertemplate: `%{y:.0f}°, %{x:.0f}°: %{z:.2f} ${unit}<extra></extra>`};
+    if (anom) { heat.zmin = -amax; heat.zmax = amax; }
+    const coast = {type: "contour", x: lon, y: m.lat, z: lsm, showscale: false, hoverinfo: "skip",
+                   contours: {start: 0.5, end: 0.5, size: 1, coloring: "none"}, line: {color: INK, width: 1}};
+    const L = baseLayout();
+    L.showlegend = false; L.margin.r = 6;
+    L.xaxis = {...L.xaxis, title: {text: "Longitude"}, showgrid: false, range: [-180, 174.4], tickvals: [-180, -120, -60, 0, 60, 120, 180]};
+    L.yaxis = {...L.yaxis, title: {text: "Latitude"}, showgrid: false, range: [-88, 88], tickvals: [-90, -60, -30, 0, 30, 60, 90]};
+    Plotly.react("p_map", [heat, coast], L, CFG);
+    const e = byId(id).exp;
+    $("mapnote").textContent = `"${e.name}", mean of the last ${m.nyears} finished year(s) (up to year ${m.last})` +
+      (anom ? `, minus the same for "${byId(refId).exp.name}".` : ".");
+  } else {
+    Plotly.react("p_map", [], baseLayout(), CFG);
+    $("mapnote").textContent = "No finished years to map yet.";
+  }
+  const traces = [];
+  let allAnom = true;
+  vis.forEach((d, i) => {
+    const zm = zon[i];
+    if (!zm) return;
+    const isAnom = !!useRef(d.exp.id);
+    if (!isAnom) { if (vis.length > 1) return; allAnom = false; }
+    const f = (!isAnom && mv.abs) ? conv(zm.field) : zm.field;
+    traces.push({x: zm.lat, y: f.map(row => row.reduce((a, b) => a + b) / row.length), mode: "lines",
+                 name: d.exp.name, line: {color: color(d.exp.id), width: 2.5},
+                 hovertemplate: `%{x:.0f}°: %{y:.2f}<extra>${esc(d.exp.name)}</extra>`});
+  });
+  const L = baseLayout();
+  const zunit = allAnom ? mv.unit : (mv.absunit || mv.unit);
+  $("zontitle").textContent = `Zonal mean ${allAnom ? "change in " : ""}${mv.label.toLowerCase()}`;
+  L.xaxis = {...L.xaxis, title: {text: "Latitude"}, range: [-90, 90], tickvals: [-90, -60, -30, 0, 30, 60, 90]};
+  L.yaxis.title.text = `${allAnom ? "Change" : mv.label} (${zunit})`;
+  if (allAnom) { L.yaxis.zeroline = true; L.yaxis.zerolinecolor = AXIS; }
+  Plotly.react("p_zon", traces, L, CFG);
+}
+
+/* ---------- form ---------- */
+function renderForm() {
+  const parents = state.exps.filter(d => d.years.length).map(d => [d.exp.id, `${d.exp.name} (after year ${d.years.length})`]);
+  const sel = $("f_parent"), first = !sel.dataset.html;
+  fillSelect(sel, parents.concat([["", "Cold start (atmosphere at rest)"]]));
+  if (first && parents.some(([v]) => v === "spinup")) sel.value = "spinup";
+  $("cold").hidden = sel.value !== "";
+}
+$("f_parent").addEventListener("change", renderForm);
+document.querySelectorAll(".presets button").forEach(b => b.addEventListener("click", () => {
+  $("f_co2").value = state.defaults.co2 * +b.dataset.x;
+}));
+$("form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  $("formerr").textContent = "";
+  const g = id => $(id).value;
+  try {
+    const e = await api("/api/experiments", "POST", {
+      name: g("f_name"), years: +g("f_years"), co2: +g("f_co2"), gsol0: +g("f_gsol0"),
+      obliq: +g("f_obliq"), eccen: +g("f_eccen"), parent: g("f_parent"),
+      tinit: g("f_tinit") === "" ? null : +g("f_tinit"), ice: $("f_ice").checked});
+    show(e.id, true); seen.add(e.id); saveSlots();
+    $("f_name").value = "";
+    refresh();
+  } catch (e) { $("formerr").textContent = e.message; }
+});
+
+/* ---------- main loop ---------- */
+let lastMapKey = "";
+function render() {
+  renderList();
+  renderForm();
+  const names = state.exps.map(d => [d.exp.id, d.exp.name]);
+  const hadRef = !!$("ref").dataset.html;
+  fillSelect($("ref"), names);
+  if (!hadRef && names.length) {
+    const c = names.find(([id]) => id === "control") || names.find(([id]) => id === "spinup");
+    if (c) $("ref").value = c[0];
+  }
+  const vis = visible().map(d => [d.exp.id, d.exp.name]);
+  const hadMap = $("mapexp").value;
+  fillSelect($("mapexp"), vis);
+  if (!vis.some(([id]) => id === hadMap) && vis.length) $("mapexp").value = vis[vis.length - 1][0];
+  renderTS();
+  renderGregory();
+  const key = [$("mapvar").value, $("ref").value, $("mapexp").value,
+               ...visible().map(d => d.exp.id + d.years.length),
+               (byId($("ref").value) || {years: []}).years.length].join("|");
+  if (key !== lastMapKey) { lastMapKey = key; renderMaps(); }
+}
+async function refresh() {
+  try {
+    const j = await api("/api/experiments");
+    state.exps = j.experiments;
+    if (!state.defaults) {
+      state.defaults = j.defaults;
+      for (const k of ["co2", "gsol0", "obliq", "eccen"]) $("f_" + k).value = j.defaults[k];
+    }
+    const ids = new Set(state.exps.map(d => d.exp.id));
+    for (const id of Object.keys(slots)) if (!ids.has(id)) delete slots[id];
+    for (const d of state.exps)             // plot new experiments by default
+      if (!seen.has(d.exp.id)) { seen.add(d.exp.id); show(d.exp.id, true); }
+    saveSlots();
+    render();
+  } catch (e) { console.error(e); }
+}
+fillSelect($("tsvar"), Object.entries(VARS).map(([k, v]) => [k, `${v.label} (${v.unit})`]));
+fillSelect($("mapvar"), Object.entries(MAPVARS).map(([k, v]) => [k, v.label]));
+for (const id of ["tsvar", "monthly", "ref", "mapexp", "mapvar"]) $(id).addEventListener("change", render);
+refresh();
+setInterval(() => { if (!document.hidden) refresh(); }, 2000);
+</script>
+</body>
+</html>
